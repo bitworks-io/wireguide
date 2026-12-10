@@ -256,15 +256,18 @@
     "dns_domains": "도메인별 DNS",
     "dns_domain_registered": "등록됨",
     "dns_domain_missing": "등록되지 않음",
+    "dns_domain_mismatch": "다른 리졸버",
     "dns_try_label": "이름 시험",
     "dns_try_placeholder": "nas.corp.example",
     "dns_try_run": "조회",
     "dns_try_running": "조회 중...",
-    "dns_try_via": "{resolver} 경유",
-    "dns_try_via_domain": "{resolver} 경유 (~{domain})",
-    "dns_try_nxdomain": "해당 이름 없음 (NXDOMAIN)",
-    "dns_try_timeout": "3초 내 응답 없음",
-    "dns_try_invalid_name": "잘못된 호스트 이름"
+    "dns_try_via": "{resolver}(으)로 라우팅",
+    "dns_try_via_domain": "{resolver}(으)로 라우팅 (~{domain})",
+    "dns_try_via_domain_only": "~{domain}(으)로 라우팅 (DNS 서버 없음)",
+    "dns_try_not_found": "주소를 찾을 수 없음",
+    "dns_try_timeout": "{seconds}초 내 응답 없음",
+    "dns_try_invalid_name": "잘못된 호스트 이름",
+    "dns_try_failed": "조회 실패"
   },
   "stats": {
     "speed_graph": "속도 그래프",
@@ -407,7 +410,7 @@
     "hint_resolver_missing": "시스템이 리졸버를 등록하지 않았습니다. 터널을 다시 연결해 보세요.",
     "hint_resolver_outside": "쿼리가 터널을 통과하도록 리졸버 주소를 허용 IP(AllowedIPs)에 추가하세요.",
     "hint_ping_failed": "호스트가 꺼져 있거나, 차단되었거나, 터널로 라우팅되지 않습니다.",
-    "hint_resolve_nxdomain": "리졸버가 응답했지만 이 이름을 모릅니다. ~도메인과 리졸버를 확인하세요.",
+    "hint_resolve_nxdomain": "이 이름에 대한 주소가 반환되지 않았습니다. ~도메인과 리졸버를 확인하세요.",
     "hint_resolve_timeout": "시간 내에 응답이 없습니다. 터널을 통해 리졸버에 접근할 수 없을 수 있습니다.",
     "hint_resolve_failed": "이름을 확인하지 못했습니다. 리졸버와 경로를 확인하세요.",
     "detail_not_connected": "터널이 연결되어 있지 않습니다",
@@ -433,7 +436,7 @@
     "detail_route_ok": "{cidr} ({iface} 경유)",
     "detail_ping_ok": "{host}: {ms} ms",
     "detail_resolve_ok": "{name} -> {addrs} ({ms} ms) {via}",
-    "detail_resolve_nxdomain": "{name}: 해당 이름 없음 (NXDOMAIN, {ms} ms) {via}",
+    "detail_resolve_nxdomain": "{name}: 주소를 찾을 수 없음 ({ms} ms) {via}",
     "detail_resolve_timeout": "{name}: {s}초 내 응답 없음 {via}",
     "detail_resolve_failed": "{name}: {err} {via}"
   }

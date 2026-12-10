@@ -256,15 +256,18 @@
     "dns_domains": "ドメイン別 DNS",
     "dns_domain_registered": "登録済み",
     "dns_domain_missing": "未登録",
+    "dns_domain_mismatch": "別のリゾルバ",
     "dns_try_label": "名前を試す",
     "dns_try_placeholder": "nas.corp.example",
     "dns_try_run": "解決",
     "dns_try_running": "解決中...",
-    "dns_try_via": "{resolver} 経由",
-    "dns_try_via_domain": "{resolver} 経由 (~{domain})",
-    "dns_try_nxdomain": "その名前は存在しません (NXDOMAIN)",
-    "dns_try_timeout": "3 秒以内に応答なし",
-    "dns_try_invalid_name": "無効なホスト名"
+    "dns_try_via": "{resolver} へ転送",
+    "dns_try_via_domain": "{resolver} へ転送 (~{domain})",
+    "dns_try_via_domain_only": "~{domain} へ転送 (DNS サーバーなし)",
+    "dns_try_not_found": "アドレスが見つかりません",
+    "dns_try_timeout": "{seconds} 秒以内に応答なし",
+    "dns_try_invalid_name": "無効なホスト名",
+    "dns_try_failed": "名前解決に失敗しました"
   },
   "stats": {
     "speed_graph": "速度グラフ",
@@ -407,7 +410,7 @@
     "hint_resolver_missing": "システムがリゾルバを登録しませんでした。トンネルを再接続してみてください。",
     "hint_resolver_outside": "クエリがトンネルを通るよう、リゾルバのアドレスを AllowedIPs に追加してください。",
     "hint_ping_failed": "ホストが停止しているか、遮断されているか、トンネル経由でルーティングされていません。",
-    "hint_resolve_nxdomain": "リゾルバは応答しましたが、この名前を知りません。~ドメインとリゾルバを確認してください。",
+    "hint_resolve_nxdomain": "この名前のアドレスが返されませんでした。~ドメインとリゾルバを確認してください。",
     "hint_resolve_timeout": "時間内に応答がありません。トンネル経由でリゾルバに到達できない可能性があります。",
     "hint_resolve_failed": "名前を解決できませんでした。リゾルバと経路を確認してください。",
     "detail_not_connected": "トンネルが接続されていません",
@@ -433,7 +436,7 @@
     "detail_route_ok": "{cidr} ({iface} 経由)",
     "detail_ping_ok": "{host}: {ms} ms",
     "detail_resolve_ok": "{name} -> {addrs} ({ms} ms) {via}",
-    "detail_resolve_nxdomain": "{name}: その名前は存在しません (NXDOMAIN, {ms} ms) {via}",
+    "detail_resolve_nxdomain": "{name}: アドレスが見つかりません ({ms} ms) {via}",
     "detail_resolve_timeout": "{name}: {s} 秒以内に応答なし {via}",
     "detail_resolve_failed": "{name}: {err} {via}"
   }

@@ -105,6 +105,7 @@ type verifyDeps struct {
 	run        func(ctx context.Context, name string, args ...string) ([]byte, error)
 	localAddrs func() []*net.IPNet // physical interface addresses (helper's LAN-overlap input)
 	resolve    func(ctx context.Context, name string) *ResolveResult
+	resolvers  func(ctx context.Context) ([]scutilResolver, error) // macOS resolver configuration
 	ping       func(ctx context.Context, host string) (float64, error)
 }
 
@@ -114,6 +115,7 @@ func defaultVerifyDeps() verifyDeps {
 		run:        runCmd,
 		localAddrs: network.LocalPhysicalAddrs,
 		resolve:    Resolve,
+		resolvers:  readScutilDNS,
 		ping:       pingOnce,
 	}
 }
@@ -399,12 +401,11 @@ func (d verifyDeps) resolverRows(ctx context.Context, in VerifyInput) []VerifyRo
 	}
 	cctx, cancel := context.WithTimeout(ctx, ProbeTimeout)
 	defer cancel()
-	out, err := d.run(cctx, "scutil", "--dns")
+	blocks, err := d.resolvers(cctx)
 	if err != nil {
-		return []VerifyRow{withDetail(VerifyRow{Check: CheckResolver, Status: StatusAmber, Detail: fmt.Sprintf("scutil --dns failed: %v", err)},
+		return []VerifyRow{withDetail(VerifyRow{Check: CheckResolver, Status: StatusAmber, Detail: fmt.Sprintf("reading the DNS configuration failed: %v", err)},
 			"resolver_scutil_failed", map[string]string{"err": err.Error()})}
 	}
-	blocks := parseScutilDNS(string(out))
 	var rows []VerifyRow
 	for _, c := range splitDomainChecks(blocks, []domain.DNSEntries{domain.ParseDNSEntries(in.DNS)}) {
 		label := "~" + c.Domain
@@ -487,7 +488,7 @@ func (d verifyDeps) pingRow(ctx context.Context, host string) VerifyRow {
 }
 
 // resolveParams are the detail params shared by every resolve row. The
-// resolver and match_domain params let the GUI render the localised "via"
+// resolver and match_domain params let the GUI render the localised "routed to"
 // text itself (the {via} placeholder of the resolve detail keys).
 func resolveParams(r *ResolveResult, extra map[string]string) map[string]string {
 	p := map[string]string{"name": r.Name}
@@ -508,10 +509,10 @@ func (d verifyDeps) resolveRow(ctx context.Context, in VerifyInput, name string)
 	ms := fmt.Sprintf("%.0f", r.DurationMs)
 	addrs := strings.Join(r.Addrs, ", ")
 	switch {
-	case r.NXDomain:
+	case r.NotFound:
 		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
-			Detail: fmt.Sprintf("%s: NXDOMAIN (%s ms)%s", r.Name, ms, viaResolver(r)),
-			Hint:   "The resolver answered but does not know this name; check the ~domain and the resolver.", HintKey: "resolve_nxdomain"},
+			Detail: fmt.Sprintf("%s: no addresses found (%s ms)%s", r.Name, ms, viaResolver(r)),
+			Hint:   "The lookup returned no addresses for this name; check the ~domain and the resolver.", HintKey: "resolve_nxdomain"},
 			"resolve_nxdomain", resolveParams(r, map[string]string{"ms": ms}))
 	case r.TimedOut:
 		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
@@ -540,14 +541,14 @@ func viaResolver(r *ResolveResult) string {
 		return ""
 	}
 	if r.MatchDomain != "" {
-		return fmt.Sprintf(" via %s (~%s)", r.Resolver, r.MatchDomain)
+		return fmt.Sprintf(" routed to %s (~%s)", r.Resolver, r.MatchDomain)
 	}
-	return " via " + r.Resolver
+	return " routed to " + r.Resolver
 }
 
-// tunnelOwnsResolver reports whether the resolver that answered belongs to
-// this tunnel: it matched one of the tunnel's ~domains or is one of its DNS
-// servers. In split mode every other name legitimately uses the system
+// tunnelOwnsResolver reports whether the resolver the name is routed to
+// belongs to this tunnel: it matched one of the tunnel's ~domains or is one
+// of its DNS servers. In split mode every other name legitimately uses the system
 // resolver, so being outside AllowedIPs is only a problem for tunnel-owned
 // resolvers.
 func tunnelOwnsResolver(in VerifyInput, r *ResolveResult) bool {
