@@ -743,11 +743,13 @@ var notifyStrings = map[string]map[msgKind]string{
 		msgCriticalHelper: "VPN 辅助程序没有响应。请在 设置 > 高级 中使用“修复辅助程序”。",
 	},
 	"es": {
-		msgUp:       "“%s” se ha conectado fuera de la app.",
-		msgDown:     "“%s” se ha desconectado fuera de la app.",
-		msgAuto:     "La automatización ha conectado “%s”.",
-		msgForced:   "Se ha desconectado “%s” para detener un bucle de enrutamiento. Vuelve a conectarlo manualmente.",
-		msgCritical: "Problema con el asistente (%s). Reinicia WireGuide para solucionarlo.",
+		msgUp:             "“%s” se ha conectado fuera de la app.",
+		msgDown:           "“%s” se ha desconectado fuera de la app.",
+		msgAuto:           "La automatización ha conectado “%s”.",
+		msgForced:         "Se ha desconectado “%s” para detener un bucle de enrutamiento. Vuelve a conectarlo manualmente.",
+		msgCritical:       "Problema con el asistente (%s). Reinicia WireGuide para solucionarlo.",
+		msgCriticalDNS:    "La protección DNS está activada, pero sus reglas de cortafuegos no dejan de fallar al aplicarse, así que es posible que el DNS no esté fijado a tu túnel.",
+		msgCriticalHelper: "El servicio VPN no responde. Usa Reparar el servicio VPN en Ajustes > Avanzado.",
 	},
 }
 

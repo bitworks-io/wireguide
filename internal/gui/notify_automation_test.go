@@ -138,7 +138,7 @@ func TestNotifierAutomationRuleLocalized(t *testing.T) {
 func TestAutomationNotifyTextLanguages(t *testing.T) {
 	cond := automation.Condition{Type: automation.CondSSID, Negate: true, SSIDs: []string{"HomeWiFi", "CafeWiFi"}}
 	rule := notifyRule{cond: &cond, text: "x", ok: true}
-	for _, lang := range []string{"en", "ko", "ja", "zh"} {
+	for _, lang := range []string{"en", "ko", "ja", "zh", "es"} {
 		for _, up := range []bool{true, false} {
 			body := automationNotifyText(lang, up, "Office", rule, "CafeWiFi")
 			if !strings.Contains(body, "Office") || !strings.Contains(body, "HomeWiFi, CafeWiFi") || strings.Contains(body, "{") {

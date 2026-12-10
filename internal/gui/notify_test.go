@@ -111,7 +111,7 @@ func TestNotifierCriticalErrorCodes(t *testing.T) {
 	if strings.Contains(got, "(DNS Protection)") || strings.Contains(got, "(Helper connection)") {
 		t.Errorf("known codes must not fall back to the raw where:\n%s", got)
 	}
-	for _, lang := range []string{"ko", "ja", "zh"} {
+	for _, lang := range []string{"ko", "ja", "zh", "es"} {
 		for _, k := range []msgKind{msgCriticalDNS, msgCriticalHelper} {
 			_, en := notifyText("en", k, "")
 			_, loc := notifyText(lang, k, "")

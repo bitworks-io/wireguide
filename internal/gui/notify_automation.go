@@ -216,4 +216,18 @@ var automationStrings = map[string]automationTexts{
 		},
 		medium: map[string]string{"wifi": "Wi-Fi", "wired": "有线 (以太网)", "tethered": "共享网络 (手机 USB/蓝牙)"},
 	},
+	"es": {
+		connected:    "La automatización ha conectado “{tunnel}”.",
+		disconnected: "La automatización ha desconectado “{tunnel}”.",
+		rule:         " Regla: {rule}.",
+		ssid:         " Wi-Fi: {ssid}.",
+		cond: map[string]string{
+			"ssid_is": "el SSID es {value}", "ssid_not": "el SSID no es {value}",
+			"subnet_is": "la subred es {value}", "subnet_not": "la subred no es {value}",
+			"network_is": "la red es {value}", "network_not": "la red no es {value}",
+			"medium_is": "el tipo de conexión es {value}", "medium_not": "el tipo de conexión no es {value}",
+			"none": "en cualquier otro caso",
+		},
+		medium: map[string]string{"wifi": "Wi-Fi", "wired": "Cableada (Ethernet)", "tethered": "Compartida (USB/Bluetooth del teléfono)"},
+	},
 }
