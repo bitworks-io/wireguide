@@ -25,8 +25,6 @@ func fakeDeps(t *testing.T, routes map[string]string, scutil string, locals []*n
 		goos: "darwin",
 		run: func(_ context.Context, name string, args ...string) ([]byte, error) {
 			switch name {
-			case "scutil":
-				return []byte(scutil), nil
 			case "route":
 				target := args[len(args)-1]
 				if iface, ok := routes[target]; ok {
@@ -37,6 +35,9 @@ func fakeDeps(t *testing.T, routes map[string]string, scutil string, locals []*n
 			return nil, errors.New("unexpected " + name)
 		},
 		localAddrs: func() []*net.IPNet { return locals },
+		resolvers: func(context.Context) ([]scutilResolver, error) {
+			return parseScutilDNS(scutil), nil
+		},
 		resolve: func(_ context.Context, name string) *ResolveResult {
 			return &ResolveResult{Name: name, Addrs: []string{"192.168.1.20"}, Resolver: "192.168.1.1", MatchDomain: "intranet.example", DurationMs: 12}
 		},
@@ -299,7 +300,7 @@ func TestVerifyOptionalProbes(t *testing.T) {
 	if ping == nil || ping.Status != StatusRed {
 		t.Errorf("ping: %+v", ping)
 	}
-	if res == nil || res.Status != StatusGreen || !strings.Contains(res.Detail, "via 192.168.1.1 (~intranet.example)") {
+	if res == nil || res.Status != StatusGreen || !strings.Contains(res.Detail, "routed to 192.168.1.1 (~intranet.example)") {
 		t.Errorf("resolve: %+v", res)
 	}
 	// No optional inputs -> no ping/resolve rows.

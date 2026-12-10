@@ -770,7 +770,7 @@ export class ResolveResult {
              * @member
              * @type {boolean | undefined}
              */
-            this["nxdomain"] = undefined;
+            this["not_found"] = undefined;
         }
         if (/** @type {any} */(false)) {
             /**
@@ -778,6 +778,13 @@ export class ResolveResult {
              * @type {boolean | undefined}
              */
             this["timed_out"] = undefined;
+        }
+        if (!("timeout_ms" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["timeout_ms"] = 0;
         }
         if (!("duration_ms" in $$source)) {
             /**

@@ -67,9 +67,9 @@ func emittedVerifyRows(t *testing.T) []VerifyRow {
 	}
 	resolveByName := map[string]*ResolveResult{
 		"ok.example":      {Name: "ok.example", Addrs: []string{"10.66.66.9"}, Resolver: "10.66.66.1", MatchDomain: "ok.example", DurationMs: 3},
-		"nx.example":      {Name: "nx.example", NXDomain: true, Error: "NXDOMAIN", Resolver: "10.66.66.1", DurationMs: 3},
-		"slow.example":    {Name: "slow.example", TimedOut: true, Error: "no answer within 3s", DurationMs: 3000},
-		"broken.example":  {Name: "broken.example", Error: "server misbehaving"},
+		"nx.example":      {Name: "nx.example", NotFound: true, Error: "no addresses found", ErrorCode: ResolveErrNotFound, Resolver: "10.66.66.1", DurationMs: 3},
+		"slow.example":    {Name: "slow.example", TimedOut: true, Error: "no answer within 3s", ErrorCode: ResolveErrTimeout, DurationMs: 3000},
+		"broken.example":  {Name: "broken.example", Error: "server misbehaving", ErrorCode: ResolveErrFailed},
 		"outside.example": {Name: "outside.example", Addrs: []string{"10.66.66.8"}, Resolver: "172.16.5.2", MatchDomain: "outside.example", DurationMs: 4},
 	}
 	newDeps := func(goos string, scutilErr bool) verifyDeps {
@@ -77,11 +77,6 @@ func emittedVerifyRows(t *testing.T) []VerifyRow {
 			goos: goos,
 			run: func(_ context.Context, name string, args ...string) ([]byte, error) {
 				switch name {
-				case "scutil":
-					if scutilErr {
-						return nil, errors.New("exit 1")
-					}
-					return []byte(keysScutil), nil
 				case "route":
 					if iface, ok := routes[args[len(args)-1]]; ok {
 						return []byte("interface: " + iface + "\n"), nil
@@ -89,6 +84,12 @@ func emittedVerifyRows(t *testing.T) []VerifyRow {
 					return nil, errors.New("not in table")
 				}
 				return nil, errors.New("unexpected " + name)
+			},
+			resolvers: func(context.Context) ([]scutilResolver, error) {
+				if scutilErr {
+					return nil, errors.New("exit 1")
+				}
+				return parseScutilDNS(keysScutil), nil
 			},
 			localAddrs: func() []*net.IPNet { return []*net.IPNet{hostAddr(t, "192.168.50.10/24")} },
 			resolve:    func(_ context.Context, name string) *ResolveResult { return resolveByName[name] },
