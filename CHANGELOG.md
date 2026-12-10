@@ -2,6 +2,12 @@
 
 All notable changes to WireGuide will be documented in this file.
 
+## 0.7.0-bitworks.2
+
+- Merged the upstream Spanish translation (#77).
+- Review-round updates for the shared-Address warning (#79), the split-DNS leak rows (#80) with the Verify panel, macOS Location Services authorization (#81), and the redesigned wireguard-go warning rate limit (#82).
+- Spanish translation for the fork-only features.
+
 ## 0.7.0-bitworks.1
 
 Fork build on top of upstream 0.7.0. Everything below is fork-only or a follow-up not yet in an upstream release.
