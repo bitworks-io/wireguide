@@ -41,34 +41,25 @@ export async function fileBase64(file, limit) {
   return btoa(binary);
 }
 
+// Codes of the cross-tunnel shared-Address diagnostic (Go DuplicateAddressDiagnostics).
+const ADDRESS_SHARED_CODES = new Set(['address_shared', 'address_shared_more']);
+
 /**
- * Joined, translated text of the cross-tunnel duplicate-Address warnings in a
- * list of Go Diagnostics (TunnelInfo.Warnings / ZipImportResult.Warnings).
- * Other diagnostics are only shown inside the editor. Returns '' when none.
+ * Joined, translated text of the cross-tunnel shared-Address notes in a list
+ * of Go Diagnostics (TunnelInfo.Warnings / ZipImportResult.Warnings). Other
+ * diagnostics are only shown inside the editor. Returns '' when none.
  */
 export function warningText(diagnostics, tr) {
   return (diagnostics || [])
-    .filter((d) => d && d.code === 'address_shared')
+    .filter((d) => d && ADDRESS_SHARED_CODES.has(d.code))
     .map((d) => diagText(d, tr))
     .join('; ');
 }
 
-/** Toast text after a successful import, with any warning appended. */
+/** Toast text after a successful import, with any shared-Address note appended. */
 export function importedMessage(name, diagnostics, tr) {
   const warning = warningText(diagnostics, tr);
   return warning
     ? tr('app.imported_with_warning', { name, warning })
     : tr('app.imported', { name });
-}
-
-/**
- * True when a DisconnectTunnel error only means "already disconnected".
- *
- * The IPC layer has no dedicated error code for this case, so this matches the
- * helper's message text, "tunnel %q is not connected" (internal/tunnel
- * manager.go, ErrNotConnected). TestDisconnectNotConnectedMessage pins that
- * text; change both together.
- */
-export function isNotConnectedError(message) {
-  return /is not connected/i.test(message || '');
 }
