@@ -2,6 +2,12 @@
 
 All notable changes to WireGuide will be documented in this file.
 
+## 0.7.1-bitworks.1
+
+- Rebased on upstream v0.7.1, which now includes the shared-Address warning (#79), split-DNS leak rows (#80), Location Services authorization (#81) and wireguard-go warning rate limit (#82).
+- Verify panel updated to v0.7.1.
+- The fork-only features listed below are still carried.
+
 ## 0.7.0-bitworks.2
 
 - Merged the upstream Spanish translation (#77).
