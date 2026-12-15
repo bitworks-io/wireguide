@@ -981,7 +981,7 @@ export function TunnelExists(name) {
  */
 export function UpdateConfig(name, content) {
     return $Call.ByID(660046974, name, content).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType35($result);
     }));
 }
 

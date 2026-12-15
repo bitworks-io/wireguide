@@ -630,7 +630,7 @@ func repairHelperWith(ctx context.Context, clients *ipc.ClientHolder, bridge *ev
 	if bridge != nil {
 		bridge.Resubscribe()
 	}
-	ResendSSIDToHelper(clients)
+	ResendSSIDToHelper()
 	slog.Info("helper repaired")
 	return nil
 }
