@@ -67,6 +67,15 @@ func (c DomainCheck) State() string {
 	return DomainAbsent
 }
 
+// Label is the domain as the user wrote it: "~domain" for a match domain,
+// bare for a search domain.
+func (c DomainCheck) Label() string {
+	if c.Search {
+		return c.Domain
+	}
+	return "~" + c.Domain
+}
+
 // DNSServer represents a detected DNS resolver.
 type DNSServer struct {
 	IP       string `json:"ip"`

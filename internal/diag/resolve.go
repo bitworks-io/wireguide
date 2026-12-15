@@ -12,9 +12,10 @@ import (
 	"time"
 )
 
-// ProbeTimeout bounds every Verify probe and every Resolve call (lookup and
-// resolver attribution together). These run on user request from the GUI or
-// CLI and must never hang the caller.
+// ProbeTimeout is the longest any Verify probe or Resolve call (lookup and
+// resolver attribution together) runs; an earlier deadline on the caller's
+// context shortens it. These run on user request from the GUI or CLI and must
+// never hang the caller.
 const ProbeTimeout = 3 * time.Second
 
 // Stable ResolveResult.ErrorCode values; the UI localises them.

@@ -48,6 +48,20 @@ test('verifyDetail fills {via} from the resolver params', () => {
   assert.equal(verifyDetail(fill, row({})), 'nas.corp.example -> 10.66.66.9 (12 ms)');
 });
 
+test('verifyDetail renders a failed lookup from its error code, not the backend text', () => {
+  const tpl = {
+    'verify.detail_resolve_failed': '{name}: {reason} {via}',
+    'tools.dns_try_timeout': 'No answer within {seconds} s',
+    'tools.dns_try_failed': 'Lookup failed',
+    'tools.dns_try_via': 'routed to {resolver}',
+  };
+  const fill = (key, params = {}) => (tpl[key] ?? key).replace(/\{(\w+)\}/g, (_, n) => params[n] ?? `{${n}}`);
+  const row = (params) => ({ detail: 'raw backend text', detail_key: 'resolve_failed', detail_params: { name: 'nas.corp.example', ...params } });
+  assert.equal(verifyDetail(fill, row({ error_code: 'timeout', timeout_ms: '1500', resolver: '10.66.66.1' })),
+    'nas.corp.example: No answer within 1.5 s routed to 10.66.66.1');
+  assert.equal(verifyDetail(fill, row({ error_code: 'lookup_failed', timeout_ms: '3000' })), 'nas.corp.example: Lookup failed');
+});
+
 test('verifyHint is hidden for green rows', () => {
   assert.equal(verifyHint(tr, { status: 'green', hint_key: 'x' }), '');
   assert.equal(verifyHint(tr, { status: 'amber', hint_key: 'route_overlap' }), 'verify.hint_route_overlap');

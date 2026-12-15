@@ -10,7 +10,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/korjwl1/wireguide/internal/domain"
 	"github.com/korjwl1/wireguide/internal/network"
@@ -134,7 +133,8 @@ func withDetail(r VerifyRow, key string, params map[string]string) VerifyRow {
 }
 
 // Verify runs the post-connect checks. It is manual-only (never call it on
-// the connect path) and every probe is bounded by ProbeTimeout.
+// the connect path) and every probe is bounded by ProbeTimeout or the
+// deadline of ctx, whichever comes first.
 func Verify(ctx context.Context, in VerifyInput) []VerifyRow {
 	return verifyWith(ctx, defaultVerifyDeps(), in)
 }
@@ -348,7 +348,7 @@ func (d verifyDeps) routeRows(ctx context.Context, in VerifyInput) []VerifyRow {
 			rows = append(rows, withDetail(VerifyRow{Check: CheckRoute, Status: StatusRed,
 				Detail: fmt.Sprintf("%s: no route (%v)", cs, err),
 				Hint:   "The route was not installed; reconnect the tunnel.", HintKey: "route_missing"},
-				"route_missing", map[string]string{"cidr": cs, "err": err.Error()}))
+				"route_missing", map[string]string{"cidr": cs}))
 		case iface != in.Interface:
 			rows = append(rows, withDetail(VerifyRow{Check: CheckRoute, Status: StatusRed,
 				Detail: fmt.Sprintf("%s: routed via %s, not %s", cs, iface, in.Interface),
@@ -404,31 +404,35 @@ func (d verifyDeps) resolverRows(ctx context.Context, in VerifyInput) []VerifyRo
 	blocks, err := d.resolvers(cctx)
 	if err != nil {
 		return []VerifyRow{withDetail(VerifyRow{Check: CheckResolver, Status: StatusAmber, Detail: fmt.Sprintf("reading the DNS configuration failed: %v", err)},
-			"resolver_scutil_failed", map[string]string{"err": err.Error()})}
+			"resolver_scutil_failed", nil)}
 	}
 	var rows []VerifyRow
 	for _, c := range splitDomainChecks(blocks, []domain.DNSEntries{domain.ParseDNSEntries(in.DNS)}) {
-		label := "~" + c.Domain
-		if c.Search {
-			label = c.Domain
-		}
-		switch {
-		case !c.Registered && c.Resolver == "":
+		label := c.Label()
+		switch c.State() {
+		case DomainAbsent:
 			rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusRed,
 				Detail: fmt.Sprintf("%s: no supplemental resolver registered", label),
 				Hint:   "Reconnect the tunnel; the system did not accept the resolver.", HintKey: "resolver_missing"},
 				"resolver_missing", map[string]string{"domain": label}))
-		case !c.Registered:
+		case DomainMDNS:
+			rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusRed,
+				Detail: fmt.Sprintf("%s: answered by multicast DNS (mDNS), not this tunnel's DNS servers", label),
+				Hint:   "Multicast DNS serves this domain, so the tunnel's DNS servers are never asked; use another domain.", HintKey: "resolver_mdns"},
+				"resolver_mdns", map[string]string{"domain": label}))
+		case DomainOther:
 			rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusRed,
 				Detail: fmt.Sprintf("%s -> %s: not one of this tunnel's DNS servers", label, c.Resolver),
 				Hint:   "Another resolver is registered for this domain; disconnect the tunnel or app that owns it.", HintKey: "resolver_mismatch"},
 				"resolver_mismatch", map[string]string{"domain": label, "resolver": c.Resolver}))
-		case !ipInAllowed(c.Resolver, in.AllowedIPs):
-			rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusAmber,
-				Detail: fmt.Sprintf("%s -> %s: resolver reached over the local network, not the tunnel", label, c.Resolver),
-				Hint:   "Add the resolver address to AllowedIPs so queries travel through the tunnel.", HintKey: "resolver_outside"},
-				"resolver_outside", map[string]string{"domain": label, "resolver": c.Resolver}))
-		default:
+		default: // DomainRegistered
+			if !ipInAllowed(c.Resolver, in.AllowedIPs) {
+				rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusAmber,
+					Detail: fmt.Sprintf("%s -> %s: resolver reached over the local network, not the tunnel", label, c.Resolver),
+					Hint:   "Add the resolver address to AllowedIPs so queries travel through the tunnel.", HintKey: "resolver_outside"},
+					"resolver_outside", map[string]string{"domain": label, "resolver": c.Resolver}))
+				continue
+			}
 			rows = append(rows, VerifyRow{Check: CheckResolver, Status: StatusGreen,
 				Detail: fmt.Sprintf("%s -> %s", label, c.Resolver)})
 		}
@@ -509,21 +513,14 @@ func (d verifyDeps) resolveRow(ctx context.Context, in VerifyInput, name string)
 	ms := fmt.Sprintf("%.0f", r.DurationMs)
 	addrs := strings.Join(r.Addrs, ", ")
 	switch {
-	case r.NotFound:
-		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
-			Detail: fmt.Sprintf("%s: no addresses found (%s ms)%s", r.Name, ms, viaResolver(r)),
-			Hint:   "The lookup returned no addresses for this name; check the ~domain and the resolver.", HintKey: "resolve_nxdomain"},
-			"resolve_nxdomain", resolveParams(r, map[string]string{"ms": ms}))
-	case r.TimedOut:
+	case r.ErrorCode != "":
+		// The GUI renders the reason from error_code and timeout_ms (the same
+		// text as "Try a name"); Detail is the English form for the CLI.
 		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
 			Detail: fmt.Sprintf("%s: %s%s", r.Name, r.Error, viaResolver(r)),
-			Hint:   "No answer in time; the resolver may be unreachable through the tunnel.", HintKey: "resolve_timeout"},
-			"resolve_timeout", resolveParams(r, map[string]string{"s": strconv.Itoa(int(ProbeTimeout / time.Second))}))
-	case r.Error != "":
-		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
-			Detail: fmt.Sprintf("%s: %s%s", r.Name, r.Error, viaResolver(r)),
-			Hint:   "The name did not resolve; check the resolver and routes.", HintKey: "resolve_failed"},
-			"resolve_failed", resolveParams(r, map[string]string{"err": r.Error}))
+			Hint:   resolveFailHint(r.ErrorCode), HintKey: "resolve_" + r.ErrorCode},
+			"resolve_failed", resolveParams(r, map[string]string{
+				"error_code": r.ErrorCode, "timeout_ms": strconv.FormatInt(r.TimeoutMs, 10)}))
 	case r.Resolver != "" && tunnelOwnsResolver(in, r) && !ipInAllowed(r.Resolver, in.AllowedIPs):
 		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusAmber,
 			Detail: fmt.Sprintf("%s -> %s (%s ms)%s: resolver reached over the local network, not the tunnel",
@@ -534,6 +531,20 @@ func (d verifyDeps) resolveRow(ctx context.Context, in VerifyInput, name string)
 	return withDetail(VerifyRow{Check: CheckResolve, Status: StatusGreen,
 		Detail: fmt.Sprintf("%s -> %s (%s ms)%s", r.Name, addrs, ms, viaResolver(r))},
 		"resolve_ok", resolveParams(r, map[string]string{"addrs": addrs, "ms": ms}))
+}
+
+// resolveFailHint is the English hint for a failed lookup; the GUI uses the
+// "resolve_<code>" hint key.
+func resolveFailHint(code string) string {
+	switch code {
+	case ResolveErrInvalidName:
+		return "Enter a valid host name, for example nas.corp.example."
+	case ResolveErrNotFound:
+		return "The lookup returned no addresses for this name; check the ~domain and the resolver."
+	case ResolveErrTimeout:
+		return "No answer in time; the resolver may be unreachable through the tunnel."
+	}
+	return "The name did not resolve; check the resolver and routes."
 }
 
 func viaResolver(r *ResolveResult) string {

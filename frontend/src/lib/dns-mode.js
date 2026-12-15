@@ -32,12 +32,17 @@ export function dnsChip(tr, mode, domains = []) {
 
 // verifyDetail renders a Verify row's detail: the localised key when the
 // backend supplied one, otherwise its language-neutral text. Resolve rows
-// carry the raw resolver / match_domain; their {via} placeholder is filled
-// with the same localised text as "Try a name" (empty when no resolver).
+// carry the raw resolver / match_domain, which fill the {via} placeholder with
+// the same localised text as "Try a name" (empty when no resolver), and, when
+// the lookup failed, error_code / timeout_ms, which fill {reason} with
+// tryFailure's text. Backend error strings are never rendered.
 export function verifyDetail(tr, row) {
   if (!row.detail_key) return row.detail;
   const params = { ...(row.detail_params || {}) };
   params.via = tryVia(tr, { resolver: params.resolver, match_domain: params.match_domain });
+  if (params.error_code) {
+    params.reason = tryFailure(tr, { error_code: params.error_code, timeout_ms: Number(params.timeout_ms) });
+  }
   return tr('verify.detail_' + row.detail_key, params).trim();
 }
 
