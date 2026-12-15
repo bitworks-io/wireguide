@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/korjwl1/wireguide/internal/diag"
@@ -154,8 +153,9 @@ func (s *TunnelService) ResolveHost(name string) *ResolveResult {
 
 // Verify runs the manual post-connect checks for a tunnel: handshake, a route
 // per AllowedIPs, split-DNS resolver registration and, when given in opts, a
-// ping and a name resolve. Read-only; every probe is bounded by 3 s. The
-// frontend only calls it on an explicit user click.
+// ping and a name resolve. Read-only; every probe is bounded by
+// diag.ProbeTimeout and cancelled when the service shuts down. The frontend
+// only calls it on an explicit user click.
 func (s *TunnelService) Verify(tunnelName string, opts VerifyOptions) ([]VerifyRow, error) {
 	cfg, err := s.tunnelStore.Load(tunnelName)
 	if err != nil {
@@ -168,7 +168,7 @@ func (s *TunnelService) Verify(tunnelName string, opts VerifyOptions) ([]VerifyR
 		return nil, err
 	}
 	in.ApplyStatus(*st)
-	res := diag.Verify(context.Background(), in)
+	res := diag.Verify(s.lifetimeContext(), in)
 	out := make([]VerifyRow, 0, len(res))
 	for _, r := range res {
 		out = append(out, VerifyRow(r))
