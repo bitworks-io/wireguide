@@ -408,27 +408,31 @@ func (d verifyDeps) resolverRows(ctx context.Context, in VerifyInput) []VerifyRo
 	}
 	var rows []VerifyRow
 	for _, c := range splitDomainChecks(blocks, []domain.DNSEntries{domain.ParseDNSEntries(in.DNS)}) {
-		label := "~" + c.Domain
-		if c.Search {
-			label = c.Domain
-		}
-		switch {
-		case !c.Registered && c.Resolver == "":
+		label := c.Label()
+		switch c.State() {
+		case DomainAbsent:
 			rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusRed,
 				Detail: fmt.Sprintf("%s: no supplemental resolver registered", label),
 				Hint:   "Reconnect the tunnel; the system did not accept the resolver.", HintKey: "resolver_missing"},
 				"resolver_missing", map[string]string{"domain": label}))
-		case !c.Registered:
+		case DomainMDNS:
+			rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusRed,
+				Detail: fmt.Sprintf("%s: answered by multicast DNS (mDNS), not this tunnel's DNS servers", label),
+				Hint:   "Multicast DNS serves this domain, so the tunnel's DNS servers are never asked; use another domain.", HintKey: "resolver_mdns"},
+				"resolver_mdns", map[string]string{"domain": label}))
+		case DomainOther:
 			rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusRed,
 				Detail: fmt.Sprintf("%s -> %s: not one of this tunnel's DNS servers", label, c.Resolver),
 				Hint:   "Another resolver is registered for this domain; disconnect the tunnel or app that owns it.", HintKey: "resolver_mismatch"},
 				"resolver_mismatch", map[string]string{"domain": label, "resolver": c.Resolver}))
-		case !ipInAllowed(c.Resolver, in.AllowedIPs):
-			rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusAmber,
-				Detail: fmt.Sprintf("%s -> %s: resolver reached over the local network, not the tunnel", label, c.Resolver),
-				Hint:   "Add the resolver address to AllowedIPs so queries travel through the tunnel.", HintKey: "resolver_outside"},
-				"resolver_outside", map[string]string{"domain": label, "resolver": c.Resolver}))
-		default:
+		default: // DomainRegistered
+			if !ipInAllowed(c.Resolver, in.AllowedIPs) {
+				rows = append(rows, withDetail(VerifyRow{Check: CheckResolver, Status: StatusAmber,
+					Detail: fmt.Sprintf("%s -> %s: resolver reached over the local network, not the tunnel", label, c.Resolver),
+					Hint:   "Add the resolver address to AllowedIPs so queries travel through the tunnel.", HintKey: "resolver_outside"},
+					"resolver_outside", map[string]string{"domain": label, "resolver": c.Resolver}))
+				continue
+			}
 			rows = append(rows, VerifyRow{Check: CheckResolver, Status: StatusGreen,
 				Detail: fmt.Sprintf("%s -> %s", label, c.Resolver)})
 		}

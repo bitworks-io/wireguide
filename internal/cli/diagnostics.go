@@ -102,10 +102,7 @@ func cmdRoutes(_ []string) int {
 
 // formatDomainCheck renders one per-domain split-DNS row of `ctl dnsleak`.
 func formatDomainCheck(d diag.DomainCheck) string {
-	label := "~" + d.Domain
-	if d.Search {
-		label = d.Domain
-	}
+	label := d.Label()
 	switch d.State() {
 	case diag.DomainRegistered:
 		return fmt.Sprintf("domain %s -> %s", label, d.Resolver)
