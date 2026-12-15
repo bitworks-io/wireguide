@@ -24,6 +24,7 @@ declare module "@wailsio/runtime" {
             "automation_changed": {};
             "automation_event": ipc$0.AutomationEventPayload;
             "config_changed": {};
+            "connect_request": gui$0.ConnectRequestEvent;
             "files-dropped": { [_ in string]?: any };
             "helper": gui$0.HelperEvent;
             "helper_reset": {};

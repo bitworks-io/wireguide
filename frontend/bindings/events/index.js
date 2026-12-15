@@ -22,6 +22,11 @@ export const AutomationEvent = "automation_event";
 export const ConfigChanged = "config_changed";
 
 /**
+ * Name of the custom event "connect_request".
+ */
+export const ConnectRequest = "connect_request";
+
+/**
  * Name of the custom event "files-dropped".
  */
 export const FilesDropped = "files-dropped";

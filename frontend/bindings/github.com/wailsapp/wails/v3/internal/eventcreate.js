@@ -21,7 +21,7 @@ import * as update$0 from "../../../../korjwl1/wireguide/internal/update/models.
 
 function configure() {
     Object.freeze(Object.assign($Create.Events, {
-        "automation_event": $$createType0,
+        "connect_request": $$createType0,
         "files-dropped": $$createType1,
         "helper": $$createType2,
         "log": $$createType3,
@@ -36,7 +36,7 @@ function configure() {
 }
 
 // Private type creation functions
-const $$createType0 = ipc$0.AutomationEventPayload.createFrom;
+const $$createType0 = gui$0.ConnectRequestEvent.createFrom;
 const $$createType1 = $Create.Map($Create.Any, $Create.Any);
 const $$createType2 = gui$0.HelperEvent.createFrom;
 const $$createType3 = ipc$0.LogEntry.createFrom;

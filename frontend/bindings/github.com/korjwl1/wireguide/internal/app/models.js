@@ -12,9 +12,6 @@ import * as config$0 from "../config/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as domain$0 from "../domain/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
-import * as ipc$0 from "../ipc/models.js";
 
 /**
  * AutomationPreview is the GUI-facing view of the helper's read-only
@@ -447,6 +444,21 @@ export class DomainCheck {
              */
             this["search"] = undefined;
         }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {boolean | undefined}
+             */
+            this["mdns"] = undefined;
+        }
+        if (!("state" in $$source)) {
+            /**
+             * State is diag.DomainCheck.State(): registered, other, mdns or absent.
+             * @member
+             * @type {string}
+             */
+            this["state"] = "";
+        }
 
         Object.assign(this, $$source);
     }
@@ -459,153 +471,6 @@ export class DomainCheck {
     static createFrom($$source = {}) {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new DomainCheck(/** @type {Partial<DomainCheck>} */($$parsedSource));
-    }
-}
-
-/**
- * FirewallStatus wraps Firewall.Status for the Settings DNS Protection line.
- * Available is false when the helper could not answer — including an older
- * helper without the method — which the GUI shows as "unknown" (nothing),
- * never as "not applied".
- */
-export class FirewallStatus {
-    /**
-     * Creates a new FirewallStatus instance.
-     * @param {Partial<FirewallStatus>} [$$source = {}] - The source object to create the FirewallStatus.
-     */
-    constructor($$source = {}) {
-        if (!("available" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["available"] = false;
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {ipc$0.FirewallStatusResponse | null | undefined}
-             */
-            this["status"] = undefined;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new FirewallStatus instance from a string or object.
-     * @param {any} [$$source = {}]
-     * @returns {FirewallStatus}
-     */
-    static createFrom($$source = {}) {
-        const $$createField1_0 = $$createType8;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("status" in $$parsedSource) {
-            $$parsedSource["status"] = $$createField1_0($$parsedSource["status"]);
-        }
-        return new FirewallStatus(/** @type {Partial<FirewallStatus>} */($$parsedSource));
-    }
-}
-
-/**
- * HelperInfo is the Settings > Advanced "Helper" card. Available is false
- * when the helper cannot be asked at all; fields are blank when an older
- * helper does not report them (it predates Helper.Info).
- */
-export class HelperInfo {
-    /**
-     * Creates a new HelperInfo instance.
-     * @param {Partial<HelperInfo>} [$$source = {}] - The source object to create the HelperInfo.
-     */
-    constructor($$source = {}) {
-        if (!("available" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["available"] = false;
-        }
-        if (!("app_version" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["app_version"] = "";
-        }
-        if (!("protocol_version" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["protocol_version"] = "";
-        }
-        if (!("pid" in $$source)) {
-            /**
-             * @member
-             * @type {number}
-             */
-            this["pid"] = 0;
-        }
-        if (!("started_at" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["started_at"] = "";
-        }
-        if (!("start_mode" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["start_mode"] = "";
-        }
-        if (!("socket_path" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["socket_path"] = "";
-        }
-        if (!("activation_reason" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["activation_reason"] = "";
-        }
-        if (!("gui_attached" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["gui_attached"] = false;
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * Recovery is what the helper's startup crash recovery cleaned up; nil
-             * when nothing was (or the helper predates IPC 1.16).
-             * @member
-             * @type {ipc$0.HelperRecovery | null | undefined}
-             */
-            this["recovery"] = undefined;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new HelperInfo instance from a string or object.
-     * @param {any} [$$source = {}]
-     * @returns {HelperInfo}
-     */
-    static createFrom($$source = {}) {
-        const $$createField9_0 = $$createType10;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("recovery" in $$parsedSource) {
-            $$parsedSource["recovery"] = $$createField9_0($$parsedSource["recovery"]);
-        }
-        return new HelperInfo(/** @type {Partial<HelperInfo>} */($$parsedSource));
     }
 }
 
@@ -652,47 +517,6 @@ export class KnownSSIDs {
             $$parsedSource["known"] = $$createField1_0($$parsedSource["known"]);
         }
         return new KnownSSIDs(/** @type {Partial<KnownSSIDs>} */($$parsedSource));
-    }
-}
-
-/**
- * LANOverlap is one AllowedIPs range that overlaps the machine's current
- * physical network.
- */
-export class LANOverlap {
-    /**
-     * Creates a new LANOverlap instance.
-     * @param {Partial<LANOverlap>} [$$source = {}] - The source object to create the LANOverlap.
-     */
-    constructor($$source = {}) {
-        if (!("range" in $$source)) {
-            /**
-             * Range is the AllowedIPs entry as written in the config.
-             * @member
-             * @type {string}
-             */
-            this["range"] = "";
-        }
-        if (!("network" in $$source)) {
-            /**
-             * Network is the local on-link network it overlaps (e.g. 192.168.50.0/24).
-             * @member
-             * @type {string}
-             */
-            this["network"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new LANOverlap instance from a string or object.
-     * @param {any} [$$source = {}]
-     * @returns {LANOverlap}
-     */
-    static createFrom($$source = {}) {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new LANOverlap(/** @type {Partial<LANOverlap>} */($$parsedSource));
     }
 }
 
@@ -764,20 +588,6 @@ export class ResolveResult {
              * @type {string | undefined}
              */
             this["match_domain"] = undefined;
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {boolean | undefined}
-             */
-            this["not_found"] = undefined;
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {boolean | undefined}
-             */
-            this["timed_out"] = undefined;
         }
         if (!("timeout_ms" in $$source)) {
             /**
@@ -1115,7 +925,7 @@ export class TunnelInfo {
      */
     static createFrom($$source = {}) {
         const $$createField8_0 = $$createType4;
-        const $$createField9_0 = $$createType12;
+        const $$createField9_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("dns_domains" in $$parsedSource) {
             $$parsedSource["dns_domains"] = $$createField8_0($$parsedSource["dns_domains"]);
@@ -1124,53 +934,6 @@ export class TunnelInfo {
             $$parsedSource["warnings"] = $$createField9_0($$parsedSource["warnings"]);
         }
         return new TunnelInfo(/** @type {Partial<TunnelInfo>} */($$parsedSource));
-    }
-}
-
-/**
- * URLAction is a validated request parsed from a wireguide:// URL.
- */
-export class URLAction {
-    /**
-     * Creates a new URLAction instance.
-     * @param {Partial<URLAction>} [$$source = {}] - The source object to create the URLAction.
-     */
-    constructor($$source = {}) {
-        if (!("kind" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["kind"] = "";
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {string | undefined}
-             */
-            this["tunnel"] = undefined;
-        }
-        if (!("confirm" in $$source)) {
-            /**
-             * Confirm is true when the user must approve the action in the window
-             * before it runs. Always true for connect/disconnect.
-             * @member
-             * @type {boolean}
-             */
-            this["confirm"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new URLAction instance from a string or object.
-     * @param {any} [$$source = {}]
-     * @returns {URLAction}
-     */
-    static createFrom($$source = {}) {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new URLAction(/** @type {Partial<URLAction>} */($$parsedSource));
     }
 }
 
@@ -1258,122 +1021,6 @@ export class UpdateState {
 }
 
 /**
- * VerifyOptions are the optional user-chosen probes of Verify.
- */
-export class VerifyOptions {
-    /**
-     * Creates a new VerifyOptions instance.
-     * @param {Partial<VerifyOptions>} [$$source = {}] - The source object to create the VerifyOptions.
-     */
-    constructor($$source = {}) {
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {string | undefined}
-             */
-            this["ping_host"] = undefined;
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {string | undefined}
-             */
-            this["resolve_name"] = undefined;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new VerifyOptions instance from a string or object.
-     * @param {any} [$$source = {}]
-     * @returns {VerifyOptions}
-     */
-    static createFrom($$source = {}) {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new VerifyOptions(/** @type {Partial<VerifyOptions>} */($$parsedSource));
-    }
-}
-
-/**
- * VerifyRow mirrors diag.VerifyRow for Wails JSON serialisation.
- */
-export class VerifyRow {
-    /**
-     * Creates a new VerifyRow instance.
-     * @param {Partial<VerifyRow>} [$$source = {}] - The source object to create the VerifyRow.
-     */
-    constructor($$source = {}) {
-        if (!("check" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["check"] = "";
-        }
-        if (!("status" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["status"] = "";
-        }
-        if (!("detail" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["detail"] = "";
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * DetailKey/DetailParams carry a localisable detail (see diag.VerifyRow).
-             * @member
-             * @type {string | undefined}
-             */
-            this["detail_key"] = undefined;
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {{ [_ in string]?: string } | undefined}
-             */
-            this["detail_params"] = undefined;
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {string | undefined}
-             */
-            this["hint"] = undefined;
-        }
-        if (/** @type {any} */(false)) {
-            /**
-             * @member
-             * @type {string | undefined}
-             */
-            this["hint_key"] = undefined;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new VerifyRow instance from a string or object.
-     * @param {any} [$$source = {}]
-     * @returns {VerifyRow}
-     */
-    static createFrom($$source = {}) {
-        const $$createField4_0 = $$createType13;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("detail_params" in $$parsedSource) {
-            $$parsedSource["detail_params"] = $$createField4_0($$parsedSource["detail_params"]);
-        }
-        return new VerifyRow(/** @type {Partial<VerifyRow>} */($$parsedSource));
-    }
-}
-
-/**
  * ZipImportResult holds the outcome of importing one .conf entry from a zip.
  */
 export class ZipImportResult {
@@ -1415,7 +1062,7 @@ export class ZipImportResult {
      * @returns {ZipImportResult}
      */
     static createFrom($$source = {}) {
-        const $$createField2_0 = $$createType12;
+        const $$createField2_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
             $$parsedSource["warnings"] = $$createField2_0($$parsedSource["warnings"]);
@@ -1432,10 +1079,5 @@ const $$createType3 = $Create.Array($$createType2);
 const $$createType4 = $Create.Array($Create.Any);
 const $$createType5 = DomainCheck.createFrom;
 const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = ipc$0.FirewallStatusResponse.createFrom;
-const $$createType8 = $Create.Nullable($$createType7);
-const $$createType9 = ipc$0.HelperRecovery.createFrom;
-const $$createType10 = $Create.Nullable($$createType9);
-const $$createType11 = config$0.Diagnostic.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = $Create.Map($Create.Any, $Create.Any);
+const $$createType7 = config$0.Diagnostic.createFrom;
+const $$createType8 = $Create.Array($$createType7);

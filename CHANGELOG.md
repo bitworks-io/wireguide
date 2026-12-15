@@ -36,6 +36,36 @@ Fork build on top of upstream 0.7.0. Everything below is fork-only or a follow-u
 - **Repeated wireguard-go warnings** - identical warnings are logged once per 60 s with a `suppressed_repeats` count.
 - **Fork update channel** - version `0.7.0-bitworks.1`; update checks and About links use the fork's repository, and a Homebrew install opens the fork's release page instead of upgrading to upstream's cask.
 
+## [Unreleased]
+
+## [0.7.1] - 2026-12-12
+
+### Added
+- **Shared Address warning (#79, #86)** - connecting a tunnel whose interface `Address` an active tunnel already uses asks first. The window offers to disconnect the other tunnel, a tray connect hands the request to that dialog, and `wireguide ctl connect` prints a warning. The editor notes a shared `Address` when you save a change to it.
+- **Split-DNS leak test rows (#80, #87)** - split-DNS tunnels get a per-domain check: registered with the tunnel's resolver, answered by another resolver, handled by mDNS, or not registered. "Try a name" shows which resolver a name is routed to and what it answered.
+- **Precise Location Services state on macOS (#81, #88)** - the Wi-Fi permission banner and the automation status line tell denied, restricted, not yet asked and Location Services off apart. Granting permission while the app runs sends the Wi-Fi name to the helper without a restart.
+- **Spanish (#77)** - full UI translation.
+
+### Changed
+- **wireguard-go warnings are rate-limited (#82, #89)** - an identical warning is written once per 60 seconds per tunnel, and the next line reports how many were held back (`suppressed_repeats=N`).
+- **macOS helper logs are root-only (#89)** - `/var/log/wireguide-helper.log` and `/var/log/wireguide-helper.stderr.log` are mode 0640; read them with `sudo`.
+- **Dependencies (#85)** - Go 1.26.12 (fixes reachable standard-library advisories), `golang.org/x/*`, Svelte, Vite and CodeMirror; Node.js 26.15.0 for builds.
+- **Windows installer** - ships the Wintun license (`wintun-LICENSE.txt`) next to `wintun.dll`, as it already did for WireGuardNT (#98).
+
+### Fixed
+- **Wi-Fi name after a helper restart (#88)** - the GUI re-sends the current Wi-Fi name when the helper comes back, retries failed sends, and never lets an older read overwrite a newer one.
+- **CLI Wi-Fi status (#97)** - `ctl automation` reports `wifi=false` while offline and `wifi=unknown` when the primary interface cannot be identified, instead of displaying the automation engine's conservative placeholder as a detected Wi-Fi connection.
+- **Missing translations (#90)** - fall back to English instead of showing the raw key.
+- **Log noise** - the GUI log no longer records `ipc client: Close() called` every 5 seconds (#95), and the helper now logs `automation: rule disconnect` when a rule turns a tunnel off (#98).
+
+### Verification
+- So far: CI on Windows, macOS and Linux amd64/arm64 for every merged change. On macOS 26.3.1, the real app was tested with unroutable test tunnels: shared-Address warning (CLI, editor, tray hand-off), split-DNS resolver registration and leak-test rows, "Try a name", wireguard-go warning suppression, and helper restart recovery.
+- On macOS 26.4.1 with active Wi-Fi (#97): verified SSID forwarding, denied-to-authorized Location Services changes without restarting the GUI, paused permission polling while hidden, helper restart recovery, Wi-Fi power-off/on and a same-router SSID round trip. Short memory observations showed no sustained growth. Ten subsequent app launches rendered successfully. No automation rules were configured, so rule-driven tunnel actions were not exercised in this follow-up. See `docs/macos-wifi-validation.md`.
+
+### Upgrade notes
+- macOS helper upgrades may request administrator authorization once. Helper logs now require `sudo` to read.
+- macOS applications remain ad-hoc signed. Windows Authenticode signing depends on SignPath availability. Every release publishes SHA256SUMS and an Ed25519 signature for verified in-app updates.
+
 ## [0.7.0] - 2026-11-13
 
 ### Added
