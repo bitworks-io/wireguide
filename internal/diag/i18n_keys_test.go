@@ -67,8 +67,8 @@ func emittedVerifyRows(t *testing.T) []VerifyRow {
 	}
 	resolveByName := map[string]*ResolveResult{
 		"ok.example":      {Name: "ok.example", Addrs: []string{"10.66.66.9"}, Resolver: "10.66.66.1", MatchDomain: "ok.example", DurationMs: 3},
-		"nx.example":      {Name: "nx.example", NotFound: true, Error: "no addresses found", ErrorCode: ResolveErrNotFound, Resolver: "10.66.66.1", DurationMs: 3},
-		"slow.example":    {Name: "slow.example", TimedOut: true, Error: "no answer within 3s", ErrorCode: ResolveErrTimeout, DurationMs: 3000},
+		"nx.example":      {Name: "nx.example", Error: "no addresses found", ErrorCode: ResolveErrNotFound, Resolver: "10.66.66.1", DurationMs: 3},
+		"slow.example":    {Name: "slow.example", Error: "no answer within 3s", ErrorCode: ResolveErrTimeout, DurationMs: 3000},
 		"broken.example":  {Name: "broken.example", Error: "server misbehaving", ErrorCode: ResolveErrFailed},
 		"outside.example": {Name: "outside.example", Addrs: []string{"10.66.66.8"}, Resolver: "172.16.5.2", MatchDomain: "outside.example", DurationMs: 4},
 	}

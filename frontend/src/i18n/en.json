@@ -25,7 +25,8 @@
     "forced_disconnect": "⚠ {name} disconnected: {reason}",
     "tunnel": "Tunnel",
     "helper_forced": "Disconnected by the VPN service",
-    "recovery_warning": "{name}: retrying restoration of the previous DNS settings. You can still connect new tunnels."
+    "recovery_warning": "{name}: retrying restoration of the previous DNS settings. You can still connect new tunnels.",
+    "imported_with_warning": "Imported “{name}” — {warning}"
   },
   "nav": {
     "tunnels": "Tunnels",
@@ -147,7 +148,9 @@
     "hover_none": "No DNS line leaves system DNS untouched, so private names will not resolve through the tunnel.",
     "hover_nxdomain": "A name that the tunnel's server does not know returns NXDOMAIN; there is no fallback to system DNS.",
     "hover_dig": "dig queries servers directly and bypasses split DNS. To test what apps see, use dscacheutil -q host -a name <name> (macOS) or resolvectl query <name> (Linux).",
-    "hover_match": "Split DNS: queries for {domain} and its subdomains go to this tunnel's DNS server; everything else uses system DNS."
+    "hover_match": "Split DNS: queries for {domain} and its subdomains go to this tunnel's DNS server; everything else uses system DNS.",
+    "address_shared": "shares Address {address} with {tunnel}",
+    "address_shared_more": "shares Address {address} with {tunnel} and {more} more"
   },
   "settings": {
     "automation_backup_recovery": "A backup of earlier automation rules is available in the settings folder. Review it before restoring rules.",
@@ -257,6 +260,9 @@
     "dns_domain_registered": "registered",
     "dns_domain_missing": "not registered",
     "dns_domain_mismatch": "other resolver",
+    "dns_domain_mdns": "mDNS",
+    "dns_split_absent": "No DNS resolver is set up for these domains: {domains}",
+    "dns_split_other": "Another resolver answers these domains, not the tunnel’s DNS server: {domains}",
     "dns_try_label": "Try a name",
     "dns_try_placeholder": "nas.corp.example",
     "dns_try_run": "Resolve",
@@ -278,7 +284,13 @@
     "message": "The tunnel’s routes overlap existing network routes. Connecting may affect traffic on other networks or VPNs.",
     "proceed": "Connect Anyway",
     "cancel": "Cancel",
-    "and_more": "… and {n} more"
+    "and_more": "… and {n} more",
+    "address_title": "Shared interface Address",
+    "same_address": "same Address",
+    "address_message": "A tunnel that is already active (up, connecting or disconnecting) uses the same interface Address. Two tunnels claiming one address can make routing ambiguous. You can disconnect it first, or connect anyway.",
+    "address_message_many": "Other tunnels that are already active (up, connecting or disconnecting) use the same interface Address. Several tunnels claiming one address can make routing ambiguous. You can disconnect them all first, or connect anyway.",
+    "disconnect_and_connect": "Disconnect {names} and Connect",
+    "disconnect_failed": "Disconnect failed: {error}"
   },
   "update": {
     "available": "Version {version} is available.",
@@ -312,7 +324,11 @@
   "wifi_permission": {
     "title": "Location Services required",
     "desc": "Wi-Fi rules need permission to read the network name. Allow WireGuide in System Settings → Privacy & Security → Location Services.",
-    "open_settings": "Open Settings"
+    "open_settings": "Open Settings",
+    "desc_denied": "Location Services is denied for WireGuide, so Wi-Fi names can't be read and 'is not' SSID rules stay on hold. Allow it in System Settings → Privacy & Security → Location Services.",
+    "desc_restricted": "Location Services is restricted on this Mac (for example by a profile), so WireGuide can't read Wi-Fi names and 'is not' SSID rules stay on hold.",
+    "desc_not_determined": "Location Services has not been allowed for WireGuide yet, so Wi-Fi names can't be read. Allow it in System Settings → Privacy & Security → Location Services.",
+    "desc_disabled": "Location Services is turned off for this Mac, so Wi-Fi names can't be read and 'is not' SSID rules stay on hold. Turn on Location Services at the top of System Settings → Privacy & Security → Location Services."
   },
   "automation": {
     "title": "Automation",
@@ -367,7 +383,11 @@
       "v_overlap": "not connecting — {cidr} overlaps your current LAN",
       "v_blocked": "not reconnecting — the routing-loop watchdog stopped this tunnel; connect it by hand to clear",
       "v_no_match": "no rule matches the current network",
-      "net_unknown_denied": "Location Services denied for WireGuide — Wi-Fi names unknown, 'is not' SSID rules on hold"
+      "net_unknown_denied": "Location Services denied for WireGuide — Wi-Fi names unknown, 'is not' SSID rules on hold",
+      "net_unknown_not_allowed": "Location Services not yet allowed for WireGuide — Wi-Fi names unknown, 'is not' SSID rules on hold",
+      "net_unknown_roaming": "Wi-Fi name momentarily unavailable (reconnecting or roaming) — 'is not' rules hold",
+      "net_unknown_disabled": "Location Services is off for this Mac — Wi-Fi names unknown, 'is not' SSID rules on hold",
+      "net_unknown_restricted": "Location Services restricted on this Mac — Wi-Fi names unknown, 'is not' SSID rules on hold"
     }
   },
   "ping_health": {

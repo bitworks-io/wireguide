@@ -1,3 +1,5 @@
+import { diagText } from './wireguard-lint.js';
+
 export const MAX_CONFIG_BYTES = 1 << 20;
 export const MAX_ZIP_BYTES = 32 << 20;
 export const MAX_QR_BYTES = 8 << 20;
@@ -37,4 +39,36 @@ export async function fileBase64(file, limit) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
   }
   return btoa(binary);
+}
+
+// Codes of the cross-tunnel shared-Address diagnostic (Go DuplicateAddressDiagnostics).
+const ADDRESS_SHARED_CODES = new Set(['address_shared', 'address_shared_more']);
+
+/**
+ * Joined, translated text of the cross-tunnel shared-Address notes in a list
+ * of Go Diagnostics (TunnelInfo.Warnings / ZipImportResult.Warnings). Other
+ * diagnostics are only shown inside the editor. Returns '' when none.
+ */
+export function warningText(diagnostics, tr) {
+  return (diagnostics || [])
+    .filter((d) => d && ADDRESS_SHARED_CODES.has(d.code))
+    .map((d) => diagText(d, tr))
+    .join('; ');
+}
+
+// Toast durations after an import: plain, and with a shared-Address note.
+const IMPORTED_MS = 3000;
+const IMPORTED_WARNING_MS = 8000;
+
+/**
+ * Toast after a successful import: { text, ms }. The text has any
+ * shared-Address note appended, and the longer duration applies only when
+ * there is such a note (other diagnostics are dropped, so they must not
+ * stretch the toast either).
+ */
+export function importedToast(name, diagnostics, tr) {
+  const warning = warningText(diagnostics, tr);
+  return warning
+    ? { text: tr('app.imported_with_warning', { name, warning }), ms: IMPORTED_WARNING_MS }
+    : { text: tr('app.imported', { name }), ms: IMPORTED_MS };
 }

@@ -41,6 +41,14 @@ func RequestLocationAuthorization() {
 	C.cwRequestLocationAuthorization()
 }
 
+// goLocationAuthChanged is called from a private serial dispatch queue each
+// time the CLLocationManager reports a Location Services state.
+//
+//export goLocationAuthChanged
+func goLocationAuthChanged(raw C.int) {
+	noteLocationAuthStatus(int(raw))
+}
+
 // wifiInterfaceNameCoreWLAN returns the BSD name of the Wi-Fi interface via CoreWLAN.
 func wifiInterfaceNameCoreWLAN() string {
 	cs := C.cwInterfaceName()

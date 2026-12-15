@@ -23,10 +23,9 @@ export const automationVerdicts = derived(automationPreview, (preview) => {
 // Wall-clock time of the last successful poll, shown as "checked HH:MM:SS"
 // where polling is slow (Windows/Linux).
 export const automationCheckedAt = writable(0);
-// Location Services hint for an unreadable Wi-Fi name: 'denied' when the
-// GUI process is on Wi-Fi but cannot read its name (CheckSSIDPermission),
-// 'unknown' otherwise. Only fetched while the preview reports an
-// unreadable Wi-Fi name, so a healthy network costs nothing.
+// Location Services status of the GUI process (authorized / denied /
+// restricted / not_determined / disabled / unknown). Only fetched while the preview
+// reports an unreadable Wi-Fi name, so a healthy network costs nothing.
 export const locationAuth = writable('unknown');
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent || '');
@@ -35,6 +34,12 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platfor
 export const AUTOMATION_POLL_MS = IS_MAC ? 2000 : 30000;
 // Slow cadence used while there is nothing to keep live.
 export const AUTOMATION_IDLE_POLL_MS = 30000;
+
+// windowVisible: false while the window is hidden (to the tray, or per
+// document.visibilityState). Other pollers, such as the Location Services
+// banner, pause on it. Tracked while automation polling runs, which is the
+// app's whole lifetime.
+export const windowVisible = writable(true);
 
 let timer = null;
 let service = null;
@@ -81,11 +86,11 @@ export async function refreshAutomationPreview() {
   try {
     const p = await currentService.GetAutomationPreview();
     if (!current()) return;
-    if (p && p.ssid_unknown) {
+    if (p && p.ssid_unknown && currentService.GetLocationAuthorization) {
       try {
-        const s = await currentService.CheckSSIDPermission();
+        const auth = await currentService.GetLocationAuthorization();
         if (!current()) return;
-        locationAuth.set(s && s.has_wifi && !s.has_permission ? 'denied' : 'unknown');
+        locationAuth.set(auth || 'unknown');
       } catch (_) {
         if (!current()) return;
         locationAuth.set('unknown');
@@ -136,6 +141,7 @@ function schedule() {
 }
 
 function onVisibility() {
+  windowVisible.set(!isHidden());
   if (!isHidden()) refreshAutomationPreview();
   else schedule();
 }
@@ -144,6 +150,7 @@ function onVisibility() {
 // the tray and refreshes immediately when it is shown again.
 export function setAutomationWindowVisible(visible) {
   windowHidden = !visible;
+  windowVisible.set(!isHidden());
   if (visible) refreshAutomationPreview();
   else schedule();
 }
@@ -160,6 +167,8 @@ export function startAutomationPolling(TunnelService) {
   service = TunnelService;
   generation++;
   wantFast = false;
+  // The window can already be hidden at start (e.g. launched to the tray).
+  windowVisible.set(!isHidden());
   refreshAutomationPreview();
   if (!timer) schedule();
   document.addEventListener('visibilitychange', onVisibility);
@@ -176,7 +185,9 @@ export function stopAutomationPolling() {
   service = null;
   lastJSON = '';
   windowHidden = false;
+  windowVisible.set(true);
   wantFast = false;
   rerun = false;
   lastStatus = null;
+  locationAuth.set('unknown');
 }

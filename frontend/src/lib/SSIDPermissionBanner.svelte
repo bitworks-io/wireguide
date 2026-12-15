@@ -1,42 +1,69 @@
 <script>
   // Shows a persistent banner when Location Services permission is needed
-  // to read the current Wi-Fi SSID. Polls every 2s and auto-dismisses
-  // once permission is granted.
+  // to read the current Wi-Fi SSID. Polls every 2s while the window is
+  // visible and auto-dismisses once permission is granted.
   import { onDestroy } from 'svelte';
   import { t } from '../i18n/index.js';
+  import { windowVisible } from '../stores/automation.js';
+  import { ssidPermissionBanner } from './ssidPermission.js';
 
   export let TunnelService;
 
-  // tri-state: null = not yet checked, true = ok, false = denied
-  let permissionOk = null;
+  // null until the first CheckSSIDPermission result arrives; then
+  // ssidPermissionBanner's { show, descKey, showSettings }.
+  let banner = null;
   let pollTimer = null;
+  // One CheckSSIDPermission at a time: its ipconfig probe can take up to
+  // 3 s, longer than the poll period.
+  let inflight = false;
+  let destroyed = false;
+  let visible = true;
 
   async function check() {
     if (!TunnelService) return;
     try {
-      const s = await TunnelService.CheckSSIDPermission();
-      // No WiFi hardware → no issue, don't show banner
-      if (!s.has_wifi) { permissionOk = true; return; }
-      permissionOk = s.has_permission;
-      if (!permissionOk) startPolling();
+      banner = ssidPermissionBanner(await TunnelService.CheckSSIDPermission());
     } catch (_) {
-      permissionOk = true; // fail open — don't block the UI
+      banner = ssidPermissionBanner(null); // fail open — don't block the UI
+      return;
+    }
+    if (banner.show) startPolling();
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  async function poll() {
+    if (inflight) return;
+    inflight = true;
+    try {
+      const next = ssidPermissionBanner(await TunnelService.CheckSSIDPermission());
+      if (destroyed) return;
+      banner = next;
+      if (!next.show) stopPolling();
+    } catch (_) {
+    } finally {
+      inflight = false;
     }
   }
 
   function startPolling() {
-    if (pollTimer) return;
-    pollTimer = setInterval(async () => {
-      try {
-        const s = await TunnelService.CheckSSIDPermission();
-        if (!s.has_wifi || s.has_permission) {
-          permissionOk = true;
-          clearInterval(pollTimer);
-          pollTimer = null;
-        }
-      } catch (_) {}
-    }, 2000);
+    if (pollTimer || destroyed || !visible) return;
+    pollTimer = setInterval(poll, 2000);
   }
+
+  // Nothing to keep live while the window is hidden; when it is shown
+  // again, check at once rather than a full period later.
+  const unsubscribeVisible = windowVisible.subscribe((v) => {
+    visible = v;
+    if (!v) {
+      stopPolling();
+    } else if (banner && banner.show && !pollTimer && !destroyed) {
+      poll();
+      startPolling();
+    }
+  });
 
   function openSettings() {
     TunnelService.OpenLocationSettings();
@@ -45,20 +72,24 @@
   check();
 
   onDestroy(() => {
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    destroyed = true;
+    unsubscribeVisible();
+    stopPolling();
   });
 </script>
 
-{#if permissionOk === false}
+{#if banner && banner.show}
   <div class="permission-banner" role="alert">
     <div class="banner-icon">⚠</div>
     <div class="banner-body">
       <p class="banner-title">{$t('wifi_permission.title')}</p>
-      <p class="banner-desc">{$t('wifi_permission.desc')}</p>
+      <p class="banner-desc">{$t(banner.descKey)}</p>
     </div>
-    <button class="banner-btn" on:click={openSettings}>
-      {$t('wifi_permission.open_settings')}
-    </button>
+    {#if banner.showSettings}
+      <button class="banner-btn" on:click={openSettings}>
+        {$t('wifi_permission.open_settings')}
+      </button>
+    {/if}
   </div>
 {/if}
 

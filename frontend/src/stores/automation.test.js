@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
 import { automationPreview, locationAuth, refreshAutomationStatus } from './automation.js';
 
+const documentListeners = new Map();
 globalThis.document = {
   visibilityState: 'visible',
-  addEventListener() {},
-  removeEventListener() {},
+  addEventListener(type, fn) { documentListeners.set(type, fn); },
+  removeEventListener(type, fn) { if (documentListeners.get(type) === fn) documentListeners.delete(type); },
 };
 
 const windowListeners = new Map();
@@ -15,7 +16,7 @@ globalThis.window = {
   removeEventListener(type, fn) { if (windowListeners.get(type) === fn) windowListeners.delete(type); },
 };
 
-const { startAutomationPolling, stopAutomationPolling, setAutomationWindowVisible, refreshAutomationPreview, AUTOMATION_POLL_MS, AUTOMATION_IDLE_POLL_MS } = await import('./automation.js');
+const { startAutomationPolling, stopAutomationPolling, setAutomationWindowVisible, refreshAutomationPreview, windowVisible, AUTOMATION_POLL_MS, AUTOMATION_IDLE_POLL_MS } = await import('./automation.js');
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
@@ -31,7 +32,7 @@ test('an old preview cannot overwrite a restarted service or request old permiss
   try {
     startAutomationPolling({
       GetAutomationPreview: () => old.promise,
-      CheckSSIDPermission: async () => { permissionCalls++; return {}; },
+      GetLocationAuthorization: async () => { permissionCalls++; return 'denied'; },
     });
     stopAutomationPolling();
     startAutomationPolling({ GetAutomationPreview: async () => ({ available: true, tunnels: [{ name: 'new' }] }) });
@@ -60,17 +61,50 @@ test('a late permission response cannot publish after restart', async () => {
   try {
     startAutomationPolling({
       GetAutomationPreview: async () => ({ available: true, ssid_unknown: true, tunnels: [] }),
-      CheckSSIDPermission: () => permission.promise,
+      GetLocationAuthorization: () => permission.promise,
     });
     await settle();
     startAutomationPolling({ GetAutomationPreview: async () => ({ available: true, tunnels: [{ name: 'new' }] }) });
     await settle();
     locationAuth.set('unknown');
-    permission.resolve({ has_wifi: true, has_permission: false });
+    permission.resolve('denied');
     await settle();
     assert.equal(get(automationPreview).tunnels[0].name, 'new');
     assert.equal(get(locationAuth), 'unknown');
   } finally { stopAutomationPolling(); }
+});
+
+test('the Location Services state is read only while the Wi-Fi name is unreadable', async () => {
+  let authCalls = 0;
+  const svc = {
+    preview: { available: true, ssid: 'HomeWiFi', tunnels: [] },
+    async GetAutomationPreview() { return svc.preview; },
+    async GetLocationAuthorization() { authCalls++; return 'not_determined'; },
+  };
+  try {
+    locationAuth.set('unknown');
+    startAutomationPolling(svc);
+    await settle();
+    assert.equal(authCalls, 0, 'a readable Wi-Fi name costs no lookup');
+    assert.equal(get(locationAuth), 'unknown');
+
+    svc.preview = { available: true, ssid_unknown: true, tunnels: [] };
+    await refreshAutomationPreview();
+    assert.equal(authCalls, 1);
+    assert.equal(get(locationAuth), 'not_determined');
+  } finally { stopAutomationPolling(); }
+});
+
+test('stopping polling forgets the Location Services state', async () => {
+  try {
+    startAutomationPolling({
+      async GetAutomationPreview() { return { available: true, ssid_unknown: true, tunnels: [] }; },
+      async GetLocationAuthorization() { return 'denied'; },
+    });
+    await settle();
+    assert.equal(get(locationAuth), 'denied');
+  } finally { stopAutomationPolling(); }
+  assert.equal(get(locationAuth), 'unknown');
 });
 
 test('a burst of refresh requests coalesces into one follow-up request', async () => {
@@ -304,5 +338,46 @@ test('stopAutomationPolling leaves no pending timer and restart does not double 
   } finally {
     stopAutomationPolling();
     mock.timers.reset();
+  }
+});
+
+test('windowVisible follows the tray hide/show event and document visibility', async () => {
+  try {
+    startAutomationPolling({ async GetAutomationPreview() { return null; } });
+    await settle();
+    assert.equal(get(windowVisible), true);
+
+    setAutomationWindowVisible(false);
+    assert.equal(get(windowVisible), false, 'hidden to the tray');
+    setAutomationWindowVisible(true);
+    assert.equal(get(windowVisible), true, 'shown again');
+
+    document.visibilityState = 'hidden';
+    documentListeners.get('visibilitychange')();
+    assert.equal(get(windowVisible), false, 'document hidden');
+    document.visibilityState = 'visible';
+    documentListeners.get('visibilitychange')();
+    assert.equal(get(windowVisible), true, 'document visible');
+
+    setAutomationWindowVisible(false);
+    stopAutomationPolling();
+    assert.equal(get(windowVisible), true, 'stop resets to visible');
+  } finally {
+    document.visibilityState = 'visible';
+    stopAutomationPolling();
+  }
+});
+
+test('windowVisible starts from the document state when polling starts hidden', async () => {
+  try {
+    document.visibilityState = 'hidden';
+    startAutomationPolling({ async GetAutomationPreview() { return null; } });
+    assert.equal(get(windowVisible), false, 'started while hidden');
+    document.visibilityState = 'visible';
+    documentListeners.get('visibilitychange')();
+    assert.equal(get(windowVisible), true, 'shown later');
+  } finally {
+    document.visibilityState = 'visible';
+    stopAutomationPolling();
   }
 });

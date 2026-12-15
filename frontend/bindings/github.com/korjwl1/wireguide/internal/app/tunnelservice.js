@@ -58,9 +58,12 @@ export function BaseName(path) {
 
 /**
  * CheckConflicts loads a tunnel's config and scans local network interfaces
- * for routing overlaps (e.g. Tailscale, another WireGuard instance). Runs
- * entirely in the GUI process — no IPC needed. The frontend calls this before
- * Connect so it can show a warning dialog if conflicts exist.
+ * for routing overlaps (e.g. Tailscale, another WireGuard instance). The
+ * interface scan runs in the GUI process; the shared-Address check asks the
+ * helper for its active tunnels (Tunnel.ActiveTunnels: connected, connecting
+ * or disconnecting; not those waiting to reconnect) and is skipped if that
+ * call fails. The frontend calls this before Connect so it can show a
+ * warning dialog if conflicts exist.
  * @param {string} name
  * @returns {$CancellablePromise<diag$0.ConflictInfo[]>}
  */
@@ -177,6 +180,16 @@ export function DisconnectTunnel(name) {
 }
 
 /**
+ * DisconnectTunnels disconnects each named tunnel in order and stops at the
+ * first failure. A tunnel that is already disconnected counts as success.
+ * @param {string[]} names
+ * @returns {$CancellablePromise<void>}
+ */
+export function DisconnectTunnels(names) {
+    return $Call.ByID(2163903022, names);
+}
+
+/**
  * DismissUpdate persists a version dismissal so the in-app banner stays
  * hidden across restarts until a newer version arrives.
  * @param {string} version
@@ -285,6 +298,18 @@ export function GetKnownSSIDs() {
     return $Call.ByID(57262338).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType13($result);
     }));
+}
+
+/**
+ * GetLocationAuthorization reports the GUI process's own macOS Location
+ * Services state (authorized / denied / restricted / not_determined /
+ * disabled / unknown). Read-only: it returns the last state CoreLocation
+ * reported and never prompts. Only the GUI process asks — the root helper
+ * must never request or report an authorization.
+ * @returns {$CancellablePromise<string>}
+ */
+export function GetLocationAuthorization() {
+    return $Call.ByID(3862500133);
 }
 
 /**
@@ -423,17 +448,19 @@ export function ImportZipData(data) {
 }
 
 /**
- * LintConfigFor returns advisory (non-blocking) editor diagnostics for a raw
+ * LintConfig returns advisory (non-blocking) editor diagnostics for a raw
  * config string: DNS errors mirroring ValidateConfig, plus warnings and hints.
  * editing is the saved tunnel name being edited ("" for a new tunnel); it is
- * reserved for cross-tunnel checks. It never affects whether a config is
+ * excluded from the cross-tunnel duplicate-Address check so an edit never
+ * "conflicts" with its own saved copy. It never affects whether a config is
  * valid. Content that does not parse yields no diagnostics (ValidateConfig
  * reports the parse error).
+ * @param {string} editing
  * @param {string} content
  * @returns {$CancellablePromise<config$0.Diagnostic[]>}
  */
-export function LintConfig(content) {
-    return $Call.ByID(165708614, content).then(/** @type {($result: any) => any} */(($result) => {
+export function LintConfig(editing, content) {
+    return $Call.ByID(165708614, editing, content).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType29($result);
     }));
 }
@@ -745,13 +772,20 @@ export function TunnelExists(name) {
 
 /**
  * UpdateConfig parses, validates, and overwrites an existing tunnel's config.
- * Rejects edits of the connected tunnel.
+ * Rejects edits of the connected tunnel. Like ImportConfig it returns the
+ * duplicate-Address diagnostics for the saved config, but only when the
+ * edit changed the set of interface Address IPs: re-saving a tunnel whose
+ * Address other tunnels already share (a provider bundle) after editing,
+ * say, its DNS must not repeat the note on every save. The editor's lint
+ * and the connect-time conflict check keep reporting it.
  * @param {string} name
  * @param {string} content
- * @returns {$CancellablePromise<void>}
+ * @returns {$CancellablePromise<config$0.Diagnostic[]>}
  */
 export function UpdateConfig(name, content) {
-    return $Call.ByID(660046974, name, content);
+    return $Call.ByID(660046974, name, content).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType29($result);
+    }));
 }
 
 /**

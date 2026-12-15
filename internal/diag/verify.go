@@ -509,12 +509,12 @@ func (d verifyDeps) resolveRow(ctx context.Context, in VerifyInput, name string)
 	ms := fmt.Sprintf("%.0f", r.DurationMs)
 	addrs := strings.Join(r.Addrs, ", ")
 	switch {
-	case r.NotFound:
+	case r.ErrorCode == ResolveErrNotFound:
 		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
 			Detail: fmt.Sprintf("%s: no addresses found (%s ms)%s", r.Name, ms, viaResolver(r)),
 			Hint:   "The lookup returned no addresses for this name; check the ~domain and the resolver.", HintKey: "resolve_nxdomain"},
 			"resolve_nxdomain", resolveParams(r, map[string]string{"ms": ms}))
-	case r.TimedOut:
+	case r.ErrorCode == ResolveErrTimeout:
 		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
 			Detail: fmt.Sprintf("%s: %s%s", r.Name, r.Error, viaResolver(r)),
 			Hint:   "No answer in time; the resolver may be unreachable through the tunnel.", HintKey: "resolve_timeout"},

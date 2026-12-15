@@ -25,7 +25,8 @@
     "forced_disconnect": "⚠ {name}の接続が解除されました: {reason}",
     "tunnel": "トンネル",
     "helper_forced": "VPN サービスによって切断されました。",
-    "recovery_warning": "{name}: 元のDNS設定の復旧が保留中です。設定は保持され、新しい接続は利用できます。"
+    "recovery_warning": "{name}: 元のDNS設定の復旧が保留中です。設定は保持され、新しい接続は利用できます。",
+    "imported_with_warning": "「{name}」をインポートしました — {warning}"
   },
   "nav": {
     "tunnels": "トンネル",
@@ -147,7 +148,9 @@
     "hover_none": "DNS 行がなければシステム DNS は変更されないため、プライベート名はトンネル経由で解決されません。",
     "hover_nxdomain": "トンネルのサーバーが知らない名前は NXDOMAIN を返し、システム DNS へのフォールバックはありません。",
     "hover_dig": "dig はドメイン別 DNS を回避してサーバーに直接問い合わせます。アプリから見える結果は dscacheutil -q host -a name <名前>(macOS)または resolvectl query <名前>(Linux)で確認してください。",
-    "hover_match": "ドメイン別 DNS: {domain} とそのサブドメインのクエリはこのトンネルの DNS サーバーへ、それ以外はシステム DNS を使います。"
+    "hover_match": "ドメイン別 DNS: {domain} とそのサブドメインのクエリはこのトンネルの DNS サーバーへ、それ以外はシステム DNS を使います。",
+    "address_shared": "{tunnel} と Address {address} を共有しています",
+    "address_shared_more": "{tunnel} ほか {more} 個のトンネルと Address {address} を共有しています"
   },
   "settings": {
     "automation_backup_recovery": "以前の自動化ルールのバックアップが設定フォルダーにあります。復元する前に内容を確認してください。",
@@ -257,6 +260,9 @@
     "dns_domain_registered": "登録済み",
     "dns_domain_missing": "未登録",
     "dns_domain_mismatch": "別のリゾルバ",
+    "dns_domain_mdns": "mDNS",
+    "dns_split_absent": "次のドメインには DNS リゾルバが設定されていません: {domains}",
+    "dns_split_other": "次のドメインはトンネルの DNS サーバーではなく別のリゾルバが応答します: {domains}",
     "dns_try_label": "名前を試す",
     "dns_try_placeholder": "nas.corp.example",
     "dns_try_run": "解決",
@@ -278,7 +284,13 @@
     "message": "トンネルの経路が既存の経路と重複しています。接続すると、ほかのネットワークや VPN の通信に影響する場合があります。",
     "proceed": "それでも接続",
     "cancel": "キャンセル",
-    "and_more": "… ほか {n} 件"
+    "and_more": "… ほか {n} 件",
+    "address_title": "インターフェース Address の重複",
+    "same_address": "同じ Address",
+    "address_message": "すでにアクティブな（接続済み・接続中・切断中の）トンネルが同じインターフェース Address を使用しています。2 つのトンネルが 1 つのアドレスを使うとルーティングが曖昧になる場合があります。先にそのトンネルを切断するか、そのまま接続できます。",
+    "address_message_many": "すでにアクティブな（接続済み・接続中・切断中の）複数のトンネルが同じインターフェース Address を使用しています。複数のトンネルが 1 つのアドレスを使うとルーティングが曖昧になる場合があります。先にそれらのトンネルをすべて切断するか、そのまま接続できます。",
+    "disconnect_and_connect": "{names} を切断して接続",
+    "disconnect_failed": "切断に失敗しました: {error}"
   },
   "update": {
     "available": "v{version} が利用可能",
@@ -312,7 +324,11 @@
   "wifi_permission": {
     "title": "位置情報サービスの許可が必要",
     "desc": "Wi-Fi ルールを使うにはネットワーク名の確認を許可する必要があります。システム設定 → プライバシーとセキュリティ → 位置情報サービスで WireGuide を許可してください。",
-    "open_settings": "設定を開く"
+    "open_settings": "設定を開く",
+    "desc_denied": "WireGuide の位置情報サービスが拒否されているため、Wi-Fi 名を取得できず「でない」SSID ルールは保留されます。システム設定 → プライバシーとセキュリティ → 位置情報サービスで許可してください。",
+    "desc_restricted": "この Mac では位置情報サービスが制限されている（プロファイルなど）ため、WireGuide は Wi-Fi 名を取得できず「でない」SSID ルールは保留されます。",
+    "desc_not_determined": "WireGuide の位置情報サービスがまだ許可されていないため、Wi-Fi 名を取得できません。システム設定 → プライバシーとセキュリティ → 位置情報サービスで許可してください。",
+    "desc_disabled": "この Mac の位置情報サービスがオフになっているため、Wi-Fi 名を取得できず「でない」SSID ルールは保留されます。システム設定 → プライバシーとセキュリティ → 位置情報サービスの上部で位置情報サービスをオンにしてください。"
   },
   "automation": {
     "title": "オートメーション",
@@ -367,7 +383,11 @@
       "v_overlap": "接続しません — {cidr} が現在の LAN と重複しています",
       "v_blocked": "再接続しません — ルーティングループ監視がこのトンネルを停止しました。手動で接続すると解除されます",
       "v_no_match": "現在のネットワークに一致するルールはありません",
-      "net_unknown_denied": "WireGuide の位置情報サービスが拒否されています — Wi-Fi 名が不明のため「でない」SSID ルールは保留中です"
+      "net_unknown_denied": "WireGuide の位置情報サービスが拒否されています — Wi-Fi 名が不明のため「でない」SSID ルールは保留中です",
+      "net_unknown_not_allowed": "WireGuide の位置情報サービスがまだ許可されていません — Wi-Fi 名が不明のため「でない」SSID ルールは保留中です",
+      "net_unknown_roaming": "Wi-Fi 名を一時的に取得できません (再接続またはローミング中) — 「でない」ルールは保留中です",
+      "net_unknown_disabled": "この Mac の位置情報サービスがオフです — Wi-Fi 名が不明のため「でない」SSID ルールは保留中です",
+      "net_unknown_restricted": "この Mac では位置情報サービスが制限されています — Wi-Fi 名が不明のため「でない」SSID ルールは保留中です"
     }
   },
   "ping_health": {

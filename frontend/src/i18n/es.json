@@ -25,7 +25,8 @@
     "forced_disconnect": "⚠ {name} desconectado: {reason}",
     "tunnel": "Túnel",
     "helper_forced": "Desconectado por el servicio VPN",
-    "recovery_warning": "{name}: se está volviendo a intentar restaurar la configuración DNS anterior. Puedes seguir conectando otros túneles."
+    "recovery_warning": "{name}: se está volviendo a intentar restaurar la configuración DNS anterior. Puedes seguir conectando otros túneles.",
+    "imported_with_warning": "Se ha importado “{name}” — {warning}"
   },
   "nav": {
     "tunnels": "Túneles",
@@ -147,7 +148,9 @@
     "hover_none": "Sin línea DNS, el DNS del sistema no se modifica, así que los nombres privados no se resolverán a través del túnel.",
     "hover_nxdomain": "Un nombre que el servidor del túnel no conoce devuelve NXDOMAIN; no se recurre al DNS del sistema.",
     "hover_dig": "dig consulta los servidores directamente y se salta el DNS dividido. Para comprobar lo que ven las apps, usa dscacheutil -q host -a name <name> (macOS) o resolvectl query <name> (Linux).",
-    "hover_match": "DNS dividido: las consultas de {domain} y sus subdominios van al servidor DNS de este túnel; todo lo demás usa el DNS del sistema."
+    "hover_match": "DNS dividido: las consultas de {domain} y sus subdominios van al servidor DNS de este túnel; todo lo demás usa el DNS del sistema.",
+    "address_shared": "comparte Address {address} con {tunnel}",
+    "address_shared_more": "comparte Address {address} con {tunnel} y {more} más"
   },
   "settings": {
     "automation_backup_recovery": "Hay una copia de seguridad de reglas de automatización anteriores en la carpeta de ajustes. Revísala antes de restaurar las reglas.",
@@ -257,6 +260,9 @@
     "dns_domain_registered": "registrado",
     "dns_domain_missing": "no registrado",
     "dns_domain_mismatch": "otro resolutor",
+    "dns_domain_mdns": "mDNS",
+    "dns_split_absent": "No hay ningún resolutor DNS configurado para estos dominios: {domains}",
+    "dns_split_other": "Otro resolutor responde a estos dominios en lugar del servidor DNS del túnel: {domains}",
     "dns_try_label": "Probar un nombre",
     "dns_try_placeholder": "nas.corp.example",
     "dns_try_run": "Resolver",
@@ -278,7 +284,13 @@
     "message": "Las rutas del túnel se solapan con rutas de red existentes. Conectarse puede afectar al tráfico de otras redes o VPN.",
     "proceed": "Conectar igualmente",
     "cancel": "Cancelar",
-    "and_more": "… y {n} más"
+    "and_more": "… y {n} más",
+    "address_title": "Address de interfaz compartida",
+    "same_address": "misma Address",
+    "address_message": "Un túnel que ya está activo (conectado, conectándose o desconectándose) usa la misma Address de interfaz. Dos túneles con la misma dirección pueden hacer que el enrutamiento sea ambiguo. Puedes desconectarlo primero o conectar igualmente.",
+    "address_message_many": "Varios túneles que ya están activos (conectados, conectándose o desconectándose) usan la misma Address de interfaz. Varios túneles con la misma dirección pueden hacer que el enrutamiento sea ambiguo. Puedes desconectarlos todos primero o conectar igualmente.",
+    "disconnect_and_connect": "Desconectar {names} y conectar",
+    "disconnect_failed": "Error al desconectar: {error}"
   },
   "update": {
     "available": "La versión {version} está disponible.",
@@ -312,7 +324,11 @@
   "wifi_permission": {
     "title": "Se necesita acceso a la localización",
     "desc": "Las reglas de Wi-Fi necesitan permiso para leer el nombre de la red. Permite el acceso a WireGuide en Ajustes del Sistema → Privacidad y seguridad → Localización.",
-    "open_settings": "Abrir Ajustes"
+    "open_settings": "Abrir Ajustes",
+    "desc_denied": "La localización está denegada para WireGuide, así que no se pueden leer los nombres de Wi-Fi y las reglas de SSID “no es” quedan en espera. Permite el acceso en Ajustes del Sistema → Privacidad y seguridad → Localización.",
+    "desc_restricted": "La localización está restringida en este Mac (por ejemplo, por un perfil), así que WireGuide no puede leer los nombres de Wi-Fi y las reglas de SSID “no es” quedan en espera.",
+    "desc_not_determined": "Todavía no se ha permitido la localización para WireGuide, así que no se pueden leer los nombres de Wi-Fi. Permite el acceso en Ajustes del Sistema → Privacidad y seguridad → Localización.",
+    "desc_disabled": "La localización está desactivada en este Mac, así que no se pueden leer los nombres de Wi-Fi y las reglas de SSID “no es” quedan en espera. Activa Localización en la parte superior de Ajustes del Sistema → Privacidad y seguridad → Localización."
   },
   "automation": {
     "title": "Automatización",
@@ -367,7 +383,11 @@
       "v_overlap": "no se conecta — {cidr} se solapa con tu LAN actual",
       "v_blocked": "no se reconecta — el vigilante de bucles de enrutamiento ha detenido este túnel; conéctalo manualmente para desbloquearlo",
       "v_no_match": "ninguna regla coincide con la red actual",
-      "net_unknown_denied": "Localización denegada para WireGuide — nombres de Wi-Fi desconocidos; las reglas de SSID “no es” quedan en espera"
+      "net_unknown_denied": "Localización denegada para WireGuide — nombres de Wi-Fi desconocidos; las reglas de SSID “no es” quedan en espera",
+      "net_unknown_not_allowed": "Localización aún no permitida para WireGuide — nombres de Wi-Fi desconocidos; las reglas de SSID “no es” quedan en espera",
+      "net_unknown_roaming": "Nombre de Wi-Fi no disponible momentáneamente (reconectando o en itinerancia) — las reglas “no es” quedan en espera",
+      "net_unknown_disabled": "Localización desactivada en este Mac — nombres de Wi-Fi desconocidos; las reglas de SSID “no es” quedan en espera",
+      "net_unknown_restricted": "Localización restringida en este Mac — nombres de Wi-Fi desconocidos; las reglas de SSID “no es” quedan en espera"
     }
   },
   "ping_health": {
