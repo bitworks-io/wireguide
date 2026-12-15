@@ -814,8 +814,9 @@ export function ValidateConfig(content) {
 /**
  * Verify runs the manual post-connect checks for a tunnel: handshake, a route
  * per AllowedIPs, split-DNS resolver registration and, when given in opts, a
- * ping and a name resolve. Read-only; every probe is bounded by 3 s. The
- * frontend only calls it on an explicit user click.
+ * ping and a name resolve. Read-only; every probe is bounded by
+ * diag.ProbeTimeout and cancelled when the service shuts down. The frontend
+ * only calls it on an explicit user click.
  * @param {string} tunnelName
  * @param {$models.VerifyOptions} opts
  * @returns {$CancellablePromise<$models.VerifyRow[]>}
