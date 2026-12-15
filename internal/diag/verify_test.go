@@ -6,6 +6,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/korjwl1/wireguide/internal/domain"
 )
@@ -380,5 +381,119 @@ func TestApplyStatus(t *testing.T) {
 	in.ApplyStatus(domain.ConnectionStatus{TunnelName: "home-vpn", State: domain.StateConnected, InterfaceName: "wg0"})
 	if !in.Connected || in.Interface != "wg0" {
 		t.Fatalf("%+v", in)
+	}
+}
+
+const mdnsScutil = `DNS configuration
+
+resolver #1
+  nameserver[0] : 192.168.50.1
+
+resolver #2
+  domain   : local.example
+  options  : mdns
+`
+
+func TestVerifyResolverMDNS(t *testing.T) {
+	d := fakeDeps(t, nil, mdnsScutil, nil)
+	in := VerifyInput{Connected: true, Interface: "utun4", LastHandshake: "1s",
+		DNS: []string{"10.66.66.1", "~local.example"}, AllowedIPs: []string{"10.66.66.0/24"}}
+	var seen bool
+	for _, r := range verifyWith(context.Background(), d, in) {
+		if r.Check != CheckResolver {
+			continue
+		}
+		seen = true
+		if r.Status != StatusRed || r.HintKey != "resolver_mdns" || r.DetailParams["domain"] != "~local.example" {
+			t.Errorf("mDNS-served domain: %+v", r)
+		}
+	}
+	if !seen {
+		t.Fatal("no resolver row")
+	}
+}
+
+// A failed lookup carries the stable error code and the budget, never the
+// backend's English error text, so the GUI can localise it.
+func TestVerifyResolveFailureCarriesCode(t *testing.T) {
+	cases := []struct {
+		code, hint string
+	}{
+		{ResolveErrInvalidName, "resolve_invalid_name"},
+		{ResolveErrNotFound, "resolve_not_found"},
+		{ResolveErrTimeout, "resolve_timeout"},
+		{ResolveErrFailed, "resolve_lookup_failed"},
+	}
+	for _, c := range cases {
+		d := fakeDeps(t, nil, "", nil)
+		d.resolve = func(_ context.Context, name string) *ResolveResult {
+			return &ResolveResult{Name: name, Error: "raw backend text", ErrorCode: c.code, TimeoutMs: 1500, Resolver: "10.66.66.1"}
+		}
+		rows := verifyWith(context.Background(), d, VerifyInput{Connected: true, LastHandshake: "1s", ResolveName: "nas.corp.example"})
+		r := rows[len(rows)-1]
+		if r.Check != CheckResolve || r.Status != StatusRed || r.DetailKey != "resolve_failed" || r.HintKey != c.hint {
+			t.Errorf("%s: %+v", c.code, r)
+			continue
+		}
+		if r.DetailParams["error_code"] != c.code || r.DetailParams["timeout_ms"] != "1500" {
+			t.Errorf("%s: params %v", c.code, r.DetailParams)
+		}
+		for k, v := range r.DetailParams {
+			if strings.Contains(v, "raw backend text") {
+				t.Errorf("%s: param %s leaks the backend error", c.code, k)
+			}
+		}
+	}
+}
+
+// Route and resolver-configuration failures localise without the raw
+// command error.
+func TestVerifyFailureParamsHaveNoRawErrors(t *testing.T) {
+	d := fakeDeps(t, nil, "", nil)
+	d.resolvers = func(context.Context) ([]scutilResolver, error) { return nil, errors.New("raw scutil failure") }
+	rows := verifyWith(context.Background(), d, VerifyInput{Connected: true, Interface: "utun4", LastHandshake: "1s",
+		DNS: []string{"10.66.66.1", "~corp.example"}, AllowedIPs: []string{"10.66.66.0/24"}})
+	var sawRoute, sawScutil bool
+	for _, r := range rows {
+		for k, v := range r.DetailParams {
+			if strings.Contains(v, "raw scutil failure") || strings.Contains(v, "exit 1") {
+				t.Errorf("%s param %s leaks an error: %v", r.DetailKey, k, v)
+			}
+		}
+		sawRoute = sawRoute || r.DetailKey == "route_missing"
+		sawScutil = sawScutil || r.DetailKey == "resolver_scutil_failed"
+	}
+	if !sawRoute || !sawScutil {
+		t.Fatalf("scenario did not hit both failures: %+v", rows)
+	}
+}
+
+// Every probe runs under the caller's deadline when it is sooner than
+// ProbeTimeout.
+func TestVerifyProbesHonourParentDeadline(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	parent, _ := ctx.Deadline()
+	probes := 0
+	check := func(c context.Context) {
+		probes++
+		if dl, ok := c.Deadline(); !ok || dl.After(parent) {
+			t.Errorf("probe deadline %v (ok=%v) is later than the parent's %v", dl, ok, parent)
+		}
+	}
+	d := fakeDeps(t, nil, scutilSample, nil)
+	d.run = func(c context.Context, _ string, _ ...string) ([]byte, error) {
+		check(c)
+		return []byte("interface: utun4"), nil
+	}
+	d.resolvers = func(c context.Context) ([]scutilResolver, error) {
+		check(c)
+		return parseScutilDNS(scutilSample), nil
+	}
+	d.ping = func(c context.Context, _ string) (float64, error) { check(c); return 1, nil }
+	verifyWith(ctx, d, VerifyInput{Connected: true, Interface: "utun4", LastHandshake: "1s",
+		DNS: []string{"192.168.1.1", "~intranet.example"}, AllowedIPs: []string{"10.9.0.0/24", "192.168.1.0/24"}, PingHost: "10.9.0.1"})
+	if probes < 3 {
+		t.Fatalf("only %d probes observed", probes)
 	}
 }

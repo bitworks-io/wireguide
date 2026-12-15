@@ -134,7 +134,8 @@ func withDetail(r VerifyRow, key string, params map[string]string) VerifyRow {
 }
 
 // Verify runs the post-connect checks. It is manual-only (never call it on
-// the connect path) and every probe is bounded by ProbeTimeout.
+// the connect path) and every probe is bounded by ProbeTimeout or the
+// deadline of ctx, whichever comes first.
 func Verify(ctx context.Context, in VerifyInput) []VerifyRow {
 	return verifyWith(ctx, defaultVerifyDeps(), in)
 }
@@ -348,7 +349,7 @@ func (d verifyDeps) routeRows(ctx context.Context, in VerifyInput) []VerifyRow {
 			rows = append(rows, withDetail(VerifyRow{Check: CheckRoute, Status: StatusRed,
 				Detail: fmt.Sprintf("%s: no route (%v)", cs, err),
 				Hint:   "The route was not installed; reconnect the tunnel.", HintKey: "route_missing"},
-				"route_missing", map[string]string{"cidr": cs, "err": err.Error()}))
+				"route_missing", map[string]string{"cidr": cs}))
 		case iface != in.Interface:
 			rows = append(rows, withDetail(VerifyRow{Check: CheckRoute, Status: StatusRed,
 				Detail: fmt.Sprintf("%s: routed via %s, not %s", cs, iface, in.Interface),
@@ -404,7 +405,7 @@ func (d verifyDeps) resolverRows(ctx context.Context, in VerifyInput) []VerifyRo
 	blocks, err := d.resolvers(cctx)
 	if err != nil {
 		return []VerifyRow{withDetail(VerifyRow{Check: CheckResolver, Status: StatusAmber, Detail: fmt.Sprintf("reading the DNS configuration failed: %v", err)},
-			"resolver_scutil_failed", map[string]string{"err": err.Error()})}
+			"resolver_scutil_failed", nil)}
 	}
 	var rows []VerifyRow
 	for _, c := range splitDomainChecks(blocks, []domain.DNSEntries{domain.ParseDNSEntries(in.DNS)}) {
@@ -513,21 +514,14 @@ func (d verifyDeps) resolveRow(ctx context.Context, in VerifyInput, name string)
 	ms := fmt.Sprintf("%.0f", r.DurationMs)
 	addrs := strings.Join(r.Addrs, ", ")
 	switch {
-	case r.ErrorCode == ResolveErrNotFound:
-		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
-			Detail: fmt.Sprintf("%s: no addresses found (%s ms)%s", r.Name, ms, viaResolver(r)),
-			Hint:   "The lookup returned no addresses for this name; check the ~domain and the resolver.", HintKey: "resolve_nxdomain"},
-			"resolve_nxdomain", resolveParams(r, map[string]string{"ms": ms}))
-	case r.ErrorCode == ResolveErrTimeout:
+	case r.ErrorCode != "":
+		// The GUI renders the reason from error_code and timeout_ms (the same
+		// text as "Try a name"); Detail is the English form for the CLI.
 		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
 			Detail: fmt.Sprintf("%s: %s%s", r.Name, r.Error, viaResolver(r)),
-			Hint:   "No answer in time; the resolver may be unreachable through the tunnel.", HintKey: "resolve_timeout"},
-			"resolve_timeout", resolveParams(r, map[string]string{"s": strconv.Itoa(int(ProbeTimeout / time.Second))}))
-	case r.Error != "":
-		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusRed,
-			Detail: fmt.Sprintf("%s: %s%s", r.Name, r.Error, viaResolver(r)),
-			Hint:   "The name did not resolve; check the resolver and routes.", HintKey: "resolve_failed"},
-			"resolve_failed", resolveParams(r, map[string]string{"err": r.Error}))
+			Hint:   resolveFailHint(r.ErrorCode), HintKey: "resolve_" + r.ErrorCode},
+			"resolve_failed", resolveParams(r, map[string]string{
+				"error_code": r.ErrorCode, "timeout_ms": strconv.FormatInt(r.TimeoutMs, 10)}))
 	case r.Resolver != "" && tunnelOwnsResolver(in, r) && !ipInAllowed(r.Resolver, in.AllowedIPs):
 		return withDetail(VerifyRow{Check: CheckResolve, Status: StatusAmber,
 			Detail: fmt.Sprintf("%s -> %s (%s ms)%s: resolver reached over the local network, not the tunnel",
@@ -538,6 +532,20 @@ func (d verifyDeps) resolveRow(ctx context.Context, in VerifyInput, name string)
 	return withDetail(VerifyRow{Check: CheckResolve, Status: StatusGreen,
 		Detail: fmt.Sprintf("%s -> %s (%s ms)%s", r.Name, addrs, ms, viaResolver(r))},
 		"resolve_ok", resolveParams(r, map[string]string{"addrs": addrs, "ms": ms}))
+}
+
+// resolveFailHint is the English hint for a failed lookup; the GUI uses the
+// "resolve_<code>" hint key.
+func resolveFailHint(code string) string {
+	switch code {
+	case ResolveErrInvalidName:
+		return "Enter a valid host name, for example nas.corp.example."
+	case ResolveErrNotFound:
+		return "The lookup returned no addresses for this name; check the ~domain and the resolver."
+	case ResolveErrTimeout:
+		return "No answer in time; the resolver may be unreachable through the tunnel."
+	}
+	return "The name did not resolve; check the resolver and routes."
 }
 
 func viaResolver(r *ResolveResult) string {
