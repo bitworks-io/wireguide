@@ -1,11 +1,11 @@
 // Package diagbundle builds the support/diagnostics zip behind
 // `wireguide ctl diag bundle` and Settings → "Export diagnostics…".
 //
-// The bundle is meant to be attached to a bug report, so the one hard rule is
-// that it never contains key material: every tunnel .conf is written with
-// PrivateKey and PresharedKey values replaced by "<redacted>", and any key
-// value found in a .conf is additionally scrubbed from every other text file
-// in the bundle (logs, history, meta) as defence in depth.
+// The bundle is meant to be attached to a public bug report, so it is private
+// by default (see Sources.IncludePrivate and private.go). In every mode it
+// never contains private or preshared keys: any such value found in a tunnel
+// .conf is scrubbed from every entry, as is anything assigned to a
+// PrivateKey/PresharedKey field.
 package diagbundle
 
 import (
@@ -22,7 +22,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strings"
 	"time"
 
@@ -64,6 +63,10 @@ type Sources struct {
 	// HelperStderrPath is the raw stdout/stderr capture (launchd on macOS,
 	// the panic log on Windows); only its tail is included.
 	HelperStderrPath string
+	// IncludePrivate adds what the default bundle leaves out: the redacted
+	// .conf files and .meta.json sidecars (notes included), history.json,
+	// public keys and hook scripts. It never adds private or preshared keys.
+	IncludePrivate bool
 	// Helper is nil when no helper could be reached.
 	Helper Caller
 	// DNSLeak returns the DNS leak test result (any JSON-able value).
@@ -128,6 +131,9 @@ type builder struct {
 	now      time.Time
 	secrets  []string
 	manifest []string
+	// publicKeys and hooks are scrubbed only from a default bundle.
+	publicKeys []string
+	hooks      []string
 	// pending text entries are buffered so secrets discovered in the tunnel
 	// configs can scrub them before anything is written.
 	entries []entry
@@ -152,13 +158,16 @@ func Build(w io.Writer, src Sources) error {
 	b.addTunnels()
 	b.addVersions()
 	b.addFile("config.json", filepath.Join(src.ConfigDir, "config.json"))
-	b.addFile("history.json", filepath.Join(src.ConfigDir, "history.json"))
+	if src.IncludePrivate {
+		b.addFile("history.json", filepath.Join(src.ConfigDir, "history.json"))
+	}
 	b.addHelperLog()
 	b.addGUILogs()
 	b.addNetwork()
 	b.addHelperSnapshot()
 	b.addHelperJSON("helper-info.json", ipc.MethodHelperInfo, "1.11")
 	b.addHelperJSON("firewall-status.json", ipc.MethodFirewallStatus, "1.10")
+	b.addHelperJSON("status.json", ipc.MethodStatus, "1.0")
 	b.addAutomation()
 	b.addDNSLeak()
 
@@ -175,14 +184,16 @@ func (b *builder) note(format string, a ...interface{}) {
 }
 
 func (b *builder) flush() error {
-	// Longest secrets first so a value that contains another is fully removed.
-	sort.Slice(b.secrets, func(i, j int) bool { return len(b.secrets[i]) > len(b.secrets[j]) })
+	secrets := b.scrubList()
 	for _, e := range b.entries {
 		data := e.data
-		for _, s := range b.secrets {
+		for _, s := range secrets {
 			data = bytes.ReplaceAll(data, []byte(s), []byte(Redacted))
 		}
 		data = keyAssignment.ReplaceAll(data, []byte("${1}"+Redacted))
+		if !b.src.IncludePrivate {
+			data = publicKeyAssignment.ReplaceAll(data, []byte("${1}"+Redacted))
+		}
 		h := &zip.FileHeader{Name: e.name, Method: zip.Deflate, Modified: b.now}
 		h.SetMode(0o600)
 		fw, err := b.zw.CreateHeader(h)
@@ -199,11 +210,16 @@ func (b *builder) flush() error {
 func (b *builder) manifestText() string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "WireGuide diagnostics bundle\ncreated: %s\n\n", b.now.UTC().Format(time.RFC3339))
-	sb.WriteString("Private and preshared keys in tunnel configs are replaced by " + Redacted + ".\n")
-	sb.WriteString("Tunnel names, endpoints, addresses and public keys ARE included; PreUp/PostUp\nscript lines are included verbatim, so review them before sharing.\n\n")
-	sb.WriteString("Notes:\n")
+	sb.WriteString("Private and preshared keys are never included.\n")
+	sb.WriteString("Tunnel names, endpoints, addresses and the Wi-Fi names used in automation rules\n(config.json, automation-preview.json) and in logs ARE included, so review the\nfiles before sharing them.\n\n")
+	if b.src.IncludePrivate {
+		sb.WriteString("Mode: full. Also included: tunnel .conf files (keys replaced by " + Redacted + "),\npeer public keys, hook scripts (PreUp/PostUp/PreDown/PostDown), tunnel notes and\nconnection history (history.json).\n\n")
+	} else {
+		sb.WriteString("Mode: default. Left out: raw tunnel .conf files (tunnels/*.summary.txt lists\nselected fields instead), peer public keys, hook scripts (PreUp/PostUp/PreDown/\nPostDown), tunnel notes and connection history (history.json).\nTo include them, run `wireguide ctl diag bundle --full`, or tick the box next\nto the export button in Settings.\n\n")
+	}
+	sb.WriteString("Could not be collected, or incomplete:\n")
 	if len(b.manifest) == 0 {
-		sb.WriteString("  (none)\n")
+		sb.WriteString("  (nothing)\n")
 	}
 	for _, n := range b.manifest {
 		sb.WriteString("  - " + n + "\n")
@@ -215,11 +231,18 @@ func (b *builder) manifestText() string {
 	return sb.String()
 }
 
-// keyAssignment matches a WireGuard key assigned to a PrivateKey or
-// PresharedKey field (config, JSON or log syntax) even when it did not come
-// from a tunnel config the bundle read. A WireGuard key is 32 bytes, i.e. 43
-// base64 characters plus one '='. Public keys are deliberately not matched.
-var keyAssignment = regexp.MustCompile(`(?i)((?:private|preshared)[_ -]?key["']?\s*[=:]\s*["']?)[A-Za-z0-9+/]{43}=`)
+// keyValue matches a WireGuard key in base64 (32 bytes: 43 characters plus
+// one '=') or in the hex form of the userspace API.
+const keyValue = `(?:[A-Za-z0-9+/]{43}=|[0-9A-Fa-f]{64})`
+
+// keyAssignment matches a key assigned to a PrivateKey or PresharedKey field
+// (config, JSON, UAPI or log syntax) even when it did not come from a tunnel
+// config the bundle read. publicKeyAssignment is its public key counterpart,
+// applied to default bundles only.
+var (
+	keyAssignment       = regexp.MustCompile(`(?i)((?:private|preshared)[_ -]?key[\\"']*\s*[=:]\s*[\\"']*)` + keyValue)
+	publicKeyAssignment = regexp.MustCompile(`(?i)(public[_ -]?key[\\"']*\s*[=:]\s*[\\"']*)` + keyValue)
+)
 
 // --- tunnels ---
 
@@ -257,30 +280,43 @@ func (b *builder) addTunnels() {
 	}
 	des, err := os.ReadDir(b.src.TunnelsDir)
 	if err != nil {
-		b.note("tunnels: %v", err)
+		b.note("tunnels: %v (their keys and hook commands could not be scrubbed from other files)", err)
 		return
 	}
 	for _, de := range des {
 		name := de.Name()
-		// Regular files only: never follow a symlink out of the tunnels dir.
-		if !de.Type().IsRegular() {
+		isMeta := strings.HasSuffix(name, ".meta.json")
+		isConf := strings.HasSuffix(name, ".conf")
+		if !isMeta && !isConf {
 			continue
 		}
-		switch {
-		case strings.HasSuffix(name, ".meta.json"):
-			if data, err := os.ReadFile(filepath.Join(b.src.TunnelsDir, name)); err == nil {
-				b.add("tunnels/"+name, data)
+		// Regular files only: never follow a symlink out of the tunnels dir.
+		if !de.Type().IsRegular() {
+			b.note("tunnels/%s: not a regular file, not read", name)
+			continue
+		}
+		if isMeta {
+			// A default bundle takes selected fields into the summary instead.
+			if b.src.IncludePrivate {
+				b.addFile("tunnels/"+name, filepath.Join(b.src.TunnelsDir, name))
 			}
-		case strings.HasSuffix(name, ".conf"):
-			data, err := os.ReadFile(filepath.Join(b.src.TunnelsDir, name))
-			if err != nil {
-				b.note("tunnels/%s: %v", name, err)
-				continue
-			}
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(b.src.TunnelsDir, name))
+		if err != nil {
+			b.note("tunnels/%s: %v (its keys and hook commands could not be scrubbed from other files)", name, err)
+			continue
+		}
+		b.collectSecrets(string(data))
+		if b.src.IncludePrivate {
 			red, secrets := RedactConfig(string(data))
 			b.secrets = append(b.secrets, secrets...)
 			b.add("tunnels/"+name, []byte(red))
+			continue
 		}
+		_, secrets := RedactConfig(string(data))
+		b.secrets = append(b.secrets, secrets...)
+		b.addSummary(strings.TrimSuffix(name, ".conf"), string(data))
 	}
 }
 

@@ -47,6 +47,8 @@
   // Diagnostics export (native save dialog on the Go side). The result is
   // shown inline: the app toast renders underneath this modal.
   let exportBusy = false;
+  // Off each time Settings opens; never saved.
+  let exportFull = false;
   let exportSaved = '';
   let exportError = '';
   async function exportDiagnostics() {
@@ -55,7 +57,7 @@
     exportSaved = '';
     exportError = '';
     try {
-      const path = await TunnelService.ExportDiagnostics();
+      const path = await TunnelService.ExportDiagnostics(exportFull);
       if (path) exportSaved = $t('settings.export_diagnostics_done', { path });
     } catch (e) {
       exportError = errText(e);
@@ -841,6 +843,7 @@
                 <div class="setting-info">
                   <span class="setting-label">{$t('settings.export_diagnostics')}</span>
                   <p class="setting-desc">{$t('settings.export_diagnostics_hint')}</p>
+                  <label class="setting-desc"><input type="checkbox" bind:checked={exportFull} disabled={exportBusy}/> {$t('settings.export_diagnostics_full')}</label>
                   {#if exportSaved}<p class="setting-desc" role="status">{exportSaved}</p>{/if}
                 </div>
                 <button type="button" class="check-btn" on:click={exportDiagnostics} disabled={exportBusy}>

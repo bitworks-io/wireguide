@@ -18,10 +18,11 @@ func (h helperCaller) Call(method string, params, result interface{}) error {
 }
 
 // ExportDiagnostics shows a native save dialog and writes the diagnostics
-// zip (helper log tail, redacted configs, DNS/route/firewall state,
-// versions). Private and preshared keys are never included. Returns the
-// saved path, or "" if the user cancelled.
-func (s *TunnelService) ExportDiagnostics() (string, error) {
+// zip (helper log tail, tunnel summaries, DNS/route/firewall state,
+// versions). includePrivate adds what is otherwise left out (see
+// diagbundle.Sources.IncludePrivate); private and preshared keys are never
+// included. Returns the saved path, or "" if the user cancelled.
+func (s *TunnelService) ExportDiagnostics(includePrivate bool) (string, error) {
 	if s.app == nil {
 		return "", fmt.Errorf("app not initialized")
 	}
@@ -45,6 +46,7 @@ func (s *TunnelService) ExportDiagnostics() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	src.IncludePrivate = includePrivate
 	if err := writeDiagnostics(path, src); err != nil {
 		return "", err
 	}

@@ -36,6 +36,8 @@ func (f fakeHelper) Call(method string, params, result interface{}) error {
 		v = ipc.AutomationPreviewResponse{SSID: "home", Online: true}
 	case ipc.MethodActiveTunnels:
 		v = ipc.ActiveTunnelsResponse{}
+	case ipc.MethodStatus:
+		v = ipc.ConnectionStatus{TunnelName: "work"}
 	case ipc.MethodHelperInfo, ipc.MethodFirewallStatus:
 		if f.oldHelper {
 			return &ipc.Error{Code: ipc.ErrCodeMethodNotFound, Message: "method not found: " + method}
@@ -110,8 +112,16 @@ func buildZip(t *testing.T, src Sources) (map[string]string, []byte) {
 	return files, buf.Bytes()
 }
 
+// fullFixture is fixture with the private items included.
+func fullFixture(t *testing.T) Sources {
+	t.Helper()
+	src := fixture(t)
+	src.IncludePrivate = true
+	return src
+}
+
 func TestBundleNeverContainsKeys(t *testing.T) {
-	files, raw := buildZip(t, fixture(t))
+	files, raw := buildZip(t, fullFixture(t))
 	for name, content := range files {
 		for _, secret := range []string{testPriv, testPSK} {
 			if strings.Contains(content, secret) {
@@ -133,11 +143,11 @@ func TestBundleNeverContainsKeys(t *testing.T) {
 }
 
 func TestBundleContents(t *testing.T) {
-	files, _ := buildZip(t, fixture(t))
+	files, _ := buildZip(t, fullFixture(t))
 	for _, want := range []string{
 		"MANIFEST.txt", "versions.txt", "config.json", "history.json", "tunnels/work.conf", "tunnels/work.meta.json",
 		"logs/helper.log", "logs/helper-log-files.txt", "network/firewall-rules.txt", "automation-preview.json", "dns-leak.json",
-		"helper-info.json", "firewall-status.json",
+		"helper-info.json", "firewall-status.json", "status.json",
 	} {
 		if _, ok := files[want]; !ok {
 			t.Errorf("missing %s", want)
@@ -164,7 +174,7 @@ func TestBundleWithoutHelper(t *testing.T) {
 	src := fixture(t)
 	src.Helper = nil
 	files, _ := buildZip(t, src)
-	if _, ok := files["tunnels/work.conf"]; !ok {
+	if _, ok := files["tunnels/work.summary.txt"]; !ok {
 		t.Error("tunnels must be exported without a helper")
 	}
 }
@@ -214,7 +224,7 @@ func TestBundleSurvivesEveryCommandFailing(t *testing.T) {
 	if !strings.Contains(manifest, "not found") || !strings.Contains(manifest, "dns-leak.json") {
 		t.Errorf("failures must be recorded in the manifest:\n%s", manifest)
 	}
-	for _, want := range []string{"tunnels/work.conf", "config.json", "versions.txt"} {
+	for _, want := range []string{"tunnels/work.summary.txt", "config.json", "versions.txt"} {
 		if _, ok := files[want]; !ok {
 			t.Errorf("missing %s despite command failures", want)
 		}
@@ -232,7 +242,7 @@ func TestBundleSurvivesEveryCommandFailing(t *testing.T) {
 }
 
 func TestBundleRedactsKeysNotInAnyConfig(t *testing.T) {
-	src := fixture(t)
+	src := fullFixture(t)
 	const stray = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 	if err := os.WriteFile(src.HelperLogPath, []byte("note PrivateKey = "+stray+"\nplain public "+testPub+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -242,7 +252,7 @@ func TestBundleRedactsKeysNotInAnyConfig(t *testing.T) {
 		t.Error("an unrelated PrivateKey value in a log must be redacted")
 	}
 	if !strings.Contains(files["logs/helper.log"], testPub) {
-		t.Error("public keys must not be redacted")
+		t.Error("public keys must not be redacted in a full bundle")
 	}
 }
 
@@ -291,7 +301,7 @@ func TestBundleOldHelperWithoutInfoOrFirewallStatus(t *testing.T) {
 			t.Errorf("manifest should note %s:\n%s", name, files["MANIFEST.txt"])
 		}
 	}
-	if _, ok := files["tunnels/work.conf"]; !ok {
+	if _, ok := files["tunnels/work.summary.txt"]; !ok {
 		t.Error("bundle must still be built")
 	}
 }

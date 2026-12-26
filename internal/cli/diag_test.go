@@ -24,9 +24,24 @@ func TestParseDiagArgs(t *testing.T) {
 		{[]string{"bundle", "--bogus"}, "", true},
 	}
 	for _, c := range cases {
-		out, err := parseDiagArgs(c.args)
+		out, _, err := parseDiagArgs(c.args)
 		if (err != nil) != c.wantErr || out != c.out {
 			t.Errorf("parseDiagArgs(%q) = %q, %v; want %q, err=%v", c.args, out, err, c.out, c.wantErr)
+		}
+	}
+}
+
+func TestParseDiagArgsFull(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		full bool
+	}{
+		{[]string{"bundle"}, false},
+		{[]string{"bundle", "--full"}, true},
+		{[]string{"bundle", "--out", "x.zip", "--full"}, true},
+	} {
+		if _, full, err := parseDiagArgs(c.args); err != nil || full != c.full {
+			t.Errorf("parseDiagArgs(%q): full = %v, %v", c.args, full, err)
 		}
 	}
 }

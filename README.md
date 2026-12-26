@@ -303,7 +303,8 @@ wireguide ctl set loglevel <debug|info|warn|error>
 wireguide ctl dnsleak                        # DNS leak check (split DNS: per-domain resolver check)
 wireguide ctl routes                         # OS routing table
 wireguide ctl verify <name> [--ping <host>] [--resolve <host>]   # handshake, routes and split-DNS resolvers; exit 1 on failure
-wireguide ctl diag bundle [--out path]       # diagnostics zip for bug reports (keys redacted)
+wireguide ctl diag bundle [--out path]       # diagnostics zip for bug reports (private items left out)
+wireguide ctl diag bundle --full             # ...with configs, public keys, hooks, notes and history
 
 # Escape hatch: remove WireGuide's firewall rules and split DNS, retry any
 # pending DNS recovery and flush the DNS cache (also in Settings > Advanced).

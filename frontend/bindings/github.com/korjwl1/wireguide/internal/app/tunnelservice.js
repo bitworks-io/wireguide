@@ -228,13 +228,15 @@ export function ExportConfig(name) {
 
 /**
  * ExportDiagnostics shows a native save dialog and writes the diagnostics
- * zip (helper log tail, redacted configs, DNS/route/firewall state,
- * versions). Private and preshared keys are never included. Returns the
- * saved path, or "" if the user cancelled.
+ * zip (helper log tail, tunnel summaries, DNS/route/firewall state,
+ * versions). includePrivate adds what is otherwise left out (see
+ * diagbundle.Sources.IncludePrivate); private and preshared keys are never
+ * included. Returns the saved path, or "" if the user cancelled.
+ * @param {boolean} includePrivate
  * @returns {$CancellablePromise<string>}
  */
-export function ExportDiagnostics() {
-    return $Call.ByID(4002171981);
+export function ExportDiagnostics(includePrivate) {
+    return $Call.ByID(4002171981, includePrivate);
 }
 
 /**

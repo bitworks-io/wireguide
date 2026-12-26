@@ -10,33 +10,35 @@ import (
 	"github.com/korjwl1/wireguide/internal/diagbundle"
 )
 
-const diagUsage = "usage: wireguide ctl diag bundle [--out path]"
+const diagUsage = "usage: wireguide ctl diag bundle [--out path] [--full]"
 
 // parseDiagArgs parses the arguments after "diag". It returns the --out
-// path ("" when absent).
-func parseDiagArgs(args []string) (out string, err error) {
+// path ("" when absent) and whether --full was given.
+func parseDiagArgs(args []string) (out string, full bool, err error) {
 	if len(args) == 0 || args[0] != "bundle" {
-		return "", fmt.Errorf("%s", diagUsage)
+		return "", false, fmt.Errorf("%s", diagUsage)
 	}
 	rest := args[1:]
 	for i := 0; i < len(rest); i++ {
 		switch {
+		case rest[i] == "--full":
+			full = true
 		case rest[i] == "--out":
 			if i+1 >= len(rest) || rest[i+1] == "" {
-				return "", fmt.Errorf("--out needs a path\n%s", diagUsage)
+				return "", false, fmt.Errorf("--out needs a path\n%s", diagUsage)
 			}
 			out = rest[i+1]
 			i++
 		case strings.HasPrefix(rest[i], "--out="):
 			out = strings.TrimPrefix(rest[i], "--out=")
 			if out == "" {
-				return "", fmt.Errorf("--out needs a path\n%s", diagUsage)
+				return "", false, fmt.Errorf("--out needs a path\n%s", diagUsage)
 			}
 		default:
-			return "", fmt.Errorf("unexpected argument %q\n%s", rest[i], diagUsage)
+			return "", false, fmt.Errorf("unexpected argument %q\n%s", rest[i], diagUsage)
 		}
 	}
-	return out, nil
+	return out, full, nil
 }
 
 // defaultDiagPath is where the bundle goes without --out: the user's Desktop
@@ -53,9 +55,9 @@ func defaultDiagPath(home string, now time.Time) string {
 	return name
 }
 
-// cmdDiag implements `wireguide ctl diag bundle [--out path]`.
+// cmdDiag implements `wireguide ctl diag bundle [--out path] [--full]`.
 func cmdDiag(args []string) int {
-	out, err := parseDiagArgs(args)
+	out, full, err := parseDiagArgs(args)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
@@ -81,6 +83,7 @@ func cmdDiag(args []string) int {
 		fmt.Fprintln(os.Stderr, "diag:", err)
 		return 1
 	}
+	src.IncludePrivate = full
 	// Bundles hold network details: owner-only, never overwrite silently.
 	f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
