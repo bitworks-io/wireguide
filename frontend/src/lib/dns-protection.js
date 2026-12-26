@@ -4,7 +4,7 @@
 // ($t), so every locale uses i18n keys.
 
 // protectionState: '' (nothing to say), 'protected' (the applied firewall
-// rules pin this tunnel's resolvers) or 'intended' (protection is wanted and
+// rules pin every one of this tunnel's resolvers) or 'intended' (protection is wanted and
 // this tunnel replaces system DNS, but the rules are not pinning it). An
 // older helper omits dns_mode and dns_protected together, so a missing
 // dns_mode means "unknown", never "not applied". Split, search-only and

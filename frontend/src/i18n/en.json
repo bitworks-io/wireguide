@@ -128,7 +128,7 @@
     "health_check_off": "Off",
     "health_check_override_hint": "Overrides the Settings health check for this tunnel only. Reconnects the tunnel when its handshake goes stale (180 seconds). Time asleep does not count (the check pauses for 90 seconds after waking, and on macOS while offline). If the tunnel has never completed a handshake, it is reconnected only after it has sent traffic, at growing intervals.",
     "dns_protected": "DNS protected",
-    "dns_protected_hint": "DNS protection is active: DNS to anything except this tunnel's resolvers is blocked.",
+    "dns_protected_hint": "DNS protection is active: every DNS server of this tunnel is permitted, and DNS to other servers is blocked.",
     "dns_intended": "DNS protection: intended, not applied",
     "dns_intended_hint": "DNS protection is turned on, but the firewall is not pinning this tunnel's DNS right now. See Settings > Advanced."
   },

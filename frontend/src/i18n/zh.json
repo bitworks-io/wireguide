@@ -128,7 +128,7 @@
     "health_check_off": "关闭",
     "health_check_override_hint": "仅为此隧道覆盖设置中的健康检查。握手超过 180 秒未更新时会重新连接隧道。睡眠时间不计入（唤醒后 90 秒内以及 macOS 离线时检查会暂停）。如果从未完成握手，仅在发送过流量后才会以逐渐延长的间隔重新连接。",
     "dns_protected": "DNS 已保护",
-    "dns_protected_hint": "DNS 保护已生效：除此隧道的解析服务器外，所有 DNS 均被阻止。",
+    "dns_protected_hint": "DNS 保护已生效：此隧道的所有 DNS 服务器均被放行，发往其他服务器的 DNS 会被阻止。",
     "dns_intended": "DNS 保护：已开启但未生效",
     "dns_intended_hint": "DNS 保护已开启，但防火墙目前没有锁定此隧道的 DNS。请查看 设置 > 高级。"
   },

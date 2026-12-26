@@ -45,8 +45,8 @@ type ConnectionStatus struct {
 
 	// DNSMode is how the tunnel's DNS= line is applied (global / split /
 	// search / none), DNSServers its resolver addresses and DNSProtected
-	// whether the helper's applied DNS protection rules cover those
-	// resolvers. Filled by the helper for connected tunnels; an older helper
+	// whether the helper's applied DNS protection rules cover every one of
+	// those resolvers. Filled by the helper for connected tunnels; an older helper
 	// omits all three, which the GUI treats as unknown.
 	DNSMode      string   `json:"dns_mode,omitempty"`
 	DNSServers   []string `json:"dns_servers,omitempty"`

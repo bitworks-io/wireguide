@@ -145,8 +145,8 @@ export class ConnectionStatus {
             /**
              * DNSMode is how the tunnel's DNS= line is applied (global / split /
              * search / none), DNSServers its resolver addresses and DNSProtected
-             * whether the helper's applied DNS protection rules cover those
-             * resolvers. Filled by the helper for connected tunnels; an older helper
+             * whether the helper's applied DNS protection rules cover every one of
+             * those resolvers. Filled by the helper for connected tunnels; an older helper
              * omits all three, which the GUI treats as unknown.
              * @member
              * @type {string | undefined}

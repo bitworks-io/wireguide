@@ -159,18 +159,20 @@ func (s dnsStatusSnapshot) decorate(st *domain.ConnectionStatus) {
 }
 
 // covers reports whether the applied rules pin this tunnel's resolvers: the
-// tunnel asks for protection (the same predicate reconcile uses) and at
-// least one of its servers is in the effective permit set.
+// tunnel asks for protection (the same predicate reconcile uses), it has at
+// least one resolver, and every one of its resolvers is an IP in the
+// effective permit set.
 func (s dnsStatusSnapshot) covers(cfg *domain.WireGuardConfig) bool {
 	if !tunnelWantsDNSProtection(cfg, s.wanted, s.autoOff) {
 		return false
 	}
-	for _, raw := range cfg.Interface.ParseDNS().Servers {
-		if ip := net.ParseIP(raw); ip != nil && s.permitted[ip.String()] {
-			return true
+	servers := cfg.Interface.ParseDNS().Servers
+	for _, raw := range servers {
+		if ip := net.ParseIP(raw); ip == nil || !s.permitted[ip.String()] {
+			return false
 		}
 	}
-	return false
+	return len(servers) > 0
 }
 
 // decorateDNSStatus fills the per-tunnel DNS fields of a status DTO: the
