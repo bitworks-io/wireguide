@@ -8,18 +8,18 @@ import (
 	"testing"
 )
 
-func TestRecordConnectDetail_PersistsStartReasonAndSSID(t *testing.T) {
+func TestRecordConnectDetail_PersistsStartReason(t *testing.T) {
 	dir := t.TempDir()
 	h := NewHistoryStore(dir)
-	id := h.RecordConnectDetail("home-vpn", "automation", "HomeWiFi")
+	id := h.RecordConnectDetail("home-vpn", "automation")
 	h.Flush()
 
 	got := NewHistoryStore(dir).GetAll()
 	if len(got) != 1 || got[0].ID != id {
 		t.Fatalf("sessions = %+v", got)
 	}
-	if got[0].StartReason != "automation" || got[0].SSID != "HomeWiFi" {
-		t.Fatalf("start_reason=%q ssid=%q", got[0].StartReason, got[0].SSID)
+	if got[0].StartReason != "automation" {
+		t.Fatalf("start_reason=%q", got[0].StartReason)
 	}
 }
 
@@ -58,7 +58,7 @@ func TestHistory_OldFileLoadsUnchanged(t *testing.T) {
 	if got[1].ID != "a1" || got[1].DisconnectReason != "user" || got[1].DurationSec != 3600 {
 		t.Fatalf("old record changed: %+v", got[1])
 	}
-	if got[0].StartReason != "" || got[0].SSID != "" {
+	if got[0].StartReason != "" {
 		t.Fatalf("old record grew detail: %+v", got[0])
 	}
 	h.RecordDisconnect("b2", 5, 6, "automation")

@@ -112,6 +112,9 @@ func Run(assetsHandler http.Handler, dataDir string) error {
 	tunnelStore := storage.NewTunnelStore(paths.TunnelsDir)
 	settingsStore := storage.NewSettingsStore(paths.ConfigDir)
 	historyStore := storage.NewHistoryStore(paths.ConfigDir)
+	// Erase the Wi-Fi names earlier versions saved, at start rather than when
+	// the History tab is first opened.
+	historyStore.RemoveSavedSSIDs()
 	// Sweep up sessions left open by a previous crash before the UI has a
 	// chance to read them. Mark "app_quit" so they aren't shown as still-
 	// active in the timeline.
@@ -342,7 +345,7 @@ func Run(assetsHandler http.Handler, dataDir string) error {
 	// Pass the tray's cheap icon-update hook — NOT the full menu rebuild —
 	// so the 1 Hz status stream doesn't trigger IPC round-trips on every event.
 	bridge := newEventBridge(app, clients, trayMgr.setIconState, func(status domain.ConnectionStatus, source *ipc.Client) {
-		wgapp.ObserveHistoryStatusSSID(tunnelService, status, getCurrentSSID(), source)
+		wgapp.ObserveHistoryStatus(tunnelService, status, source)
 	}, trayMgr.quitApp)
 	bridge.notify = notify
 	bridge.start()

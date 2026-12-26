@@ -59,7 +59,6 @@
     "reason_health_check": "自動復旧",
     "reason_error": "エラー",
     "started_by": "開始の理由",
-    "ssid": "Wi-Fi ネットワーク",
     "reason_automation": "自動化で切断",
     "reason_wake": "スリープ解除後に再接続",
     "reason_network_change": "ネットワーク変更後に再接続",

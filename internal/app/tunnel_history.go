@@ -42,31 +42,23 @@ func countersFromStatus(status ConnectionStatus) map[string]counterSample {
 }
 
 func ObserveHistoryStatus(s *TunnelService, status ConnectionStatus, sources ...*ipc.Client) {
-	ObserveHistoryStatusSSID(s, status, "", sources...)
-}
-
-// ObserveHistoryStatusSSID is ObserveHistoryStatus with the Wi-Fi SSID the
-// GUI currently sees ("" when unknown); a session this event opens records
-// it along with the helper's start reason.
-func ObserveHistoryStatusSSID(s *TunnelService, status ConnectionStatus, ssid string, sources ...*ipc.Client) {
-	s.reconcileHistoryFromStatus(status.ActiveTunnels, countersFromStatus(status), "", reasonsFromStatus(status, ssid), sources...)
+	s.reconcileHistoryFromStatus(status.ActiveTunnels, countersFromStatus(status), "", reasonsFromStatus(status), sources...)
 }
 
 // historyReasons is one status event's change-reason input for history: the
-// helper's start reasons (each listed tunnel's last_change_reason), its
-// recent end reasons (recent_disconnects) and the GUI's current SSID. The
+// helper's start reasons (each listed tunnel's last_change_reason) and its
+// recent end reasons (recent_disconnects). The
 // maps stay nil with a helper that does not report reasons.
 type historyReasons struct {
 	start, end map[string]string
-	ssid       string
 }
 
 // reasonsFromStatus extracts historyReasons from a status event. The primary
 // carries its own start reason because Tunnels is only filled with more than
 // one tunnel; a tunnel that went down is absent from the status, so its end
 // reason travels in the top-level recent_disconnects map.
-func reasonsFromStatus(status ConnectionStatus, ssid string) historyReasons {
-	r := historyReasons{ssid: ssid}
+func reasonsFromStatus(status ConnectionStatus) historyReasons {
+	r := historyReasons{}
 	add := func(st ConnectionStatus) {
 		if st.TunnelName == "" || st.LastChangeReason == "" {
 			return
@@ -359,8 +351,8 @@ func (s *TunnelService) snapshotActiveStats(wantName string) (string, int64, int
 //     defaults to "reconnect"
 //
 // New sessions record the helper's start reason (reasons.start, from each
-// tunnel's last_change_reason) and the GUI's current Wi-Fi SSID. All three
-// are empty with an older helper / off Wi-Fi. Reasons only label sessions;
+// tunnel's last_change_reason). Both reasons are empty with an older helper.
+// Reasons only label sessions;
 // which session opens or closes, and with which counters, is decided by the
 // counter-epoch and session-fencing logic alone.
 //
@@ -500,7 +492,7 @@ func (s *TunnelService) reconcileHistoryFromStatus(activeNames []string, samples
 		if _, exists := s.activeSessions.Load(name); exists {
 			continue
 		}
-		id := s.historyStore.RecordConnectDetail(name, reasons.start[name], reasons.ssid)
+		id := s.historyStore.RecordConnectDetail(name, reasons.start[name])
 		s.activeSessions.Store(name, id)
 	}
 }

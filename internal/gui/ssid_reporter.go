@@ -4,7 +4,6 @@ import (
 	"log/slog"
 	"runtime"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/korjwl1/wireguide/internal/ipc"
@@ -111,10 +110,8 @@ func newSSIDReportState() *ssidReportState {
 	}
 }
 
-// recordLocked stores ssid, updates the observed-SSID cache and wakes run.
-// r.mu must be held.
+// recordLocked stores ssid and wakes run. r.mu must be held.
 func (r *ssidReportState) recordLocked(ssid string) {
-	setCurrentSSID(ssid)
 	r.last = ssid
 	r.seq++
 	r.pending = true
@@ -319,19 +316,6 @@ func pollSSID(st *ssidReportState, done <-chan struct{}) {
 		}
 		st.reportIfChanged(wifi.CurrentSSID())
 	}
-}
-
-// currentSSID is the Wi-Fi network the GUI last observed: recorded by the
-// reporter on macOS (ssidReportState.recordLocked), or from the helper's
-// wifi_ssid events elsewhere. The history records it on sessions as they
-// open; the status path reads only this cache, never CoreWLAN.
-var currentSSID atomic.Value // string
-
-func setCurrentSSID(ssid string) { currentSSID.Store(ssid) }
-
-func getCurrentSSID() string {
-	v, _ := currentSSID.Load().(string)
-	return v
 }
 
 // reportSSID sends ssid to the helper and reports whether it got there.

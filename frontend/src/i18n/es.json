@@ -59,7 +59,6 @@
     "reason_health_check": "Recuperado automáticamente",
     "reason_error": "Error",
     "started_by": "Iniciada por",
-    "ssid": "Red Wi-Fi",
     "reason_automation": "Desconectado por la automatización",
     "reason_wake": "Reconectado tras la reactivación",
     "reason_network_change": "Reconectado tras un cambio de red",

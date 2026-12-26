@@ -59,7 +59,6 @@
     "reason_health_check": "Auto-recovered",
     "reason_error": "Error",
     "started_by": "Started by",
-    "ssid": "Wi-Fi network",
     "reason_automation": "Disconnected by automation",
     "reason_wake": "Reconnected after wake",
     "reason_network_change": "Reconnected after network change",

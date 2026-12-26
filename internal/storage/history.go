@@ -36,11 +36,9 @@ type Session struct {
 	DisconnectReason string     `json:"disconnect_reason,omitempty"`
 	// StartReason says what brought the session up ("user", "automation",
 	// "wake", "network_change", "health_check", "reconnect", "recovery");
-	// empty when unknown (older helper, older record). SSID is the Wi-Fi
-	// network the GUI saw when the session started ("" when unknown or not
-	// on Wi-Fi).
+	// empty when unknown (older helper, older record). The Wi-Fi network name
+	// is deliberately not stored; see RemoveSavedSSIDs.
 	StartReason string `json:"start_reason,omitempty"`
-	SSID        string `json:"ssid,omitempty"`
 }
 
 // historyFlushDelay debounces disk writes when multiple RecordConnect /
@@ -128,12 +126,12 @@ func (h *HistoryStore) Flush() {
 // the generated ID. Disk failures are logged at warn — recording is
 // best-effort and never blocks connect.
 func (h *HistoryStore) RecordConnect(tunnelName string) string {
-	return h.RecordConnectDetail(tunnelName, "", "")
+	return h.RecordConnectDetail(tunnelName, "")
 }
 
-// RecordConnectDetail is RecordConnect with the session's start reason and
-// the SSID at start (either may be empty).
-func (h *HistoryStore) RecordConnectDetail(tunnelName, startReason, ssid string) string {
+// RecordConnectDetail is RecordConnect with the session's start reason (may
+// be empty).
+func (h *HistoryStore) RecordConnectDetail(tunnelName, startReason string) string {
 	id := newSessionID()
 	now := time.Now()
 	session := Session{
@@ -141,7 +139,6 @@ func (h *HistoryStore) RecordConnectDetail(tunnelName, startReason, ssid string)
 		TunnelName:  tunnelName,
 		StartTime:   now,
 		StartReason: startReason,
-		SSID:        ssid,
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -322,8 +319,43 @@ func (h *HistoryStore) commitLocked(sessions []Session) {
 	h.scheduleFlushLocked()
 }
 
-// saveLocked atomically writes sessions with 0600 perms.
-func (h *HistoryStore) saveLocked(sessions []Session) error {
+// RemoveSavedSSIDs rewrites a history file written by an earlier version,
+// which stored the Wi-Fi network name on each session, without those names.
+// Every other field of every record keeps its value. A file without any such
+// key, or one that cannot be read or parsed, is left untouched.
+func (h *HistoryStore) RemoveSavedSSIDs() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	data, err := os.ReadFile(h.path)
+	if err != nil {
+		return
+	}
+	// The typed parse is the one loadLocked uses: a file it would treat as
+	// corrupt is left for it to back up. The raw parse keeps values (and any
+	// unknown field) exactly, which a round trip through Session would not.
+	var typed []Session
+	var records []map[string]json.RawMessage
+	if json.Unmarshal(data, &typed) != nil || json.Unmarshal(data, &records) != nil {
+		return
+	}
+	found := false
+	for _, r := range records {
+		if _, ok := r["ssid"]; ok {
+			delete(r, "ssid")
+			found = true
+		}
+	}
+	if !found {
+		return
+	}
+	if err := h.saveLocked(records); err != nil {
+		slog.Warn("history: could not remove saved Wi-Fi names", "error", err)
+	}
+}
+
+// saveLocked atomically writes the session list with 0600 perms.
+func (h *HistoryStore) saveLocked(sessions any) error {
 	data, err := json.MarshalIndent(sessions, "", "  ")
 	if err != nil {
 		return err

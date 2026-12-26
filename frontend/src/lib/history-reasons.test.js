@@ -32,7 +32,7 @@ test('every history reason label exists in every locale', () => {
   const keys = [
     ...END_REASONS.map(endReasonKey),
     ...START_REASONS.map(startReasonKey),
-    'history.started_by', 'history.ssid',
+    'history.started_by',
   ];
   for (const [locale, dict] of locales) {
     for (const key of keys) {

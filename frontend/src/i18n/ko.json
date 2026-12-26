@@ -59,7 +59,6 @@
     "reason_health_check": "자동 복구",
     "reason_error": "오류",
     "started_by": "시작 원인",
-    "ssid": "Wi-Fi 네트워크",
     "reason_automation": "자동화로 연결 해제됨",
     "reason_wake": "깨어난 후 재연결됨",
     "reason_network_change": "네트워크 변경 후 재연결됨",

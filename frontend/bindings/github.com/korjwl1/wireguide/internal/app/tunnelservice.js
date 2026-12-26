@@ -634,8 +634,8 @@ export function ReadFile(path) {
  *     defaults to "reconnect"
  * 
  * New sessions record the helper's start reason (reasons.start, from each
- * tunnel's last_change_reason) and the GUI's current Wi-Fi SSID. All three
- * are empty with an older helper / off Wi-Fi. Reasons only label sessions;
+ * tunnel's last_change_reason). Both reasons are empty with an older helper.
+ * Reasons only label sessions;
  * which session opens or closes, and with which counters, is decided by the
  * counter-epoch and session-fencing logic alone.
  * 

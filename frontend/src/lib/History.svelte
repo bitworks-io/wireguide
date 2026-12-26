@@ -188,12 +188,6 @@
                       <span class="detail-value">{startLabel(s.start_reason)}</span>
                     </div>
                   {/if}
-                  {#if s.ssid}
-                    <div class="detail-row">
-                      <span class="detail-label">{$t('history.ssid')}</span>
-                      <span class="detail-value">{s.ssid}</span>
-                    </div>
-                  {/if}
                   {#if s.end_time}
                     <div class="detail-row">
                       <span class="detail-label">{$t('history.ended')}</span>
