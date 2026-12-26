@@ -9,7 +9,7 @@ All notable changes to WireGuide will be documented in this file.
 - Removed: wireguide:// links (they had already stopped working in 0.7.1-bitworks.1).
 - History no longer saves the Wi-Fi name, and names already saved are erased at the next start.
 - Diagnostics exports include the helper logs on macOS and Windows without needing admin rights.
-- Diagnostics exports leave out connection history, tunnel notes, keys and hook commands by default; full export is a checkbox in Settings or `ctl diag --full`.
+- Diagnostics exports leave out connection history, tunnel notes, raw configs, peer public keys and hook commands by default; a checkbox in Settings or `ctl diag bundle --full` adds them (private and preshared keys are never included).
 - Repair helper refuses when a tunnel is in use, or when it cannot find out, so it no longer drops a live VPN.
 - "DNS protected" is shown only when every DNS server of the tunnel is permitted.
 - Forcing a DNS and firewall reset over connected tunnels is now command-line only (`wireguide ctl reset-dns --force`).
