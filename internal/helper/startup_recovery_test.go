@@ -19,7 +19,7 @@ type startupFW struct {
 func (f *startupFW) HasRecoveryJournal() bool { return f.journal }
 func (f *startupFW) ReadBack() (firewall.Readback, error) {
 	f.readBacks++
-	return firewall.Readback{RulesLoaded: true}, nil
+	return firewall.Readback{}, nil
 }
 
 // RecoverFromCrash removes the journal, as the macOS backend does.
