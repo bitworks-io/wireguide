@@ -297,3 +297,24 @@ func TestRecoveryJournalRemovedByCleanup(t *testing.T) {
 		t.Fatal("Cleanup left the journal behind")
 	}
 }
+
+// Rules do not survive a reboot, and an unreadable journal proves nothing.
+func TestRecoveryJournalFromEarlierBootDoesNotCount(t *testing.T) {
+	stubPF(t)
+	f := &DarwinFirewall{}
+	if err := writePfLease(pfLeaseState{Token: "1234567890123456789", Boot: "boot-before", OwnerPID: 42}); err != nil {
+		t.Fatal(err)
+	}
+	if f.HasRecoveryJournal() {
+		t.Fatal("a journal from an earlier boot was reported")
+	}
+	if err := os.WriteFile(savedPfStateFile, []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if f.HasRecoveryJournal() {
+		t.Fatal("an unreadable journal was reported")
+	}
+	if _, err := os.Stat(savedPfStateFile); err != nil {
+		t.Fatalf("checking moved the journal: %v", err)
+	}
+}

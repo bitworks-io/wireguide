@@ -299,6 +299,17 @@ func startHelperHealthMonitor(app *application.App, clients *ipc.ClientHolder, d
 			case <-ticker.C:
 			}
 
+			if helperRepairing.Load() {
+				// The probe below dials the socket, and on macOS launchd
+				// answers a dial by starting the helper: the one a
+				// user-requested repair just stopped would come back, and could
+				// connect a tunnel, while the administrator prompt is open.
+				// The prompt also outlasts the outage window; do not announce
+				// an outage the user is in the middle of fixing.
+				outageStarted = time.Now()
+				continue
+			}
+
 			c := clients.Get()
 			if c == nil {
 				continue // client may be temporarily nil during swap; keep ticking
@@ -360,12 +371,6 @@ func startHelperHealthMonitor(app *application.App, clients *ipc.ClientHolder, d
 				ResendSSIDToHelper()
 				app.Event.Emit("helper", HelperEvent{Alive: true})
 				wasAlive = true
-			}
-			if helperRepairing.Load() {
-				// The administrator prompt of a user-requested repair takes
-				// longer than the outage window; do not announce an outage
-				// the user is in the middle of fixing.
-				outageStarted = time.Now()
 			}
 			if !wasAlive && !outageReported && time.Since(outageStarted) >= 10*time.Second {
 				outage := ipc.CriticalErrorPayload{

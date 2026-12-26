@@ -54,8 +54,8 @@ func TestRecoverAtStartupEvidence(t *testing.T) {
 	}{
 		{name: "firewall journal, cleanup ok", journal: true, fwOK: true, notice: true, flushed: true},
 		{name: "firewall journal, cleanup failed", journal: true},
-		{name: "tunnel journal, cleanup ok", report: cleaned, notice: true, flushed: true},
-		{name: "tunnel journal, firewall recovery ok", fwOK: true, report: crashed, notice: true, flushed: true},
+		{name: "both journals, cleanup ok", journal: true, report: cleaned, notice: true, flushed: true},
+		{name: "tunnel journal only, cleanup ok", fwOK: true, report: cleaned, notice: true},
 		{name: "tunnel journal, cleanup failed", report: crashed, notice: true},
 	}
 	for _, c := range cases {

@@ -41,11 +41,10 @@ func recoverAtStartup(fw firewall.FirewallManager, recoverTunnels func() tunnel.
 
 // startupRecovery turns the crash-recovery results into the report. The
 // cleanup functions also succeed when there was nothing to clean, so firewall
-// rules count as flushed only with evidence that something was left behind (a
-// firewall journal or a tunnel journal) and a cleanup that succeeded.
+// rules count as flushed only when the backend's own journal says some were
+// left behind. A tunnel journal alone says nothing about firewall rules.
 func startupRecovery(report tunnel.RecoveryReport, journal, fwRecovered bool) *ipc.HelperRecovery {
-	evidence := journal || len(report.Tunnels) > 0
-	flushed := evidence && (report.FirewallCleaned || fwRecovered)
+	flushed := journal && (report.FirewallCleaned || fwRecovered)
 	if len(report.Tunnels) == 0 && len(report.DNSRestored) == 0 && !flushed {
 		return nil
 	}

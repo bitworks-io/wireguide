@@ -119,6 +119,24 @@ func disablePf() error {
 	return nil
 }
 
+// HasRecoveryJournal reports whether a previous helper enabled pf during this
+// boot and never released it, so its rules can still be loaded. A journal from
+// an earlier boot (its rules went with the reboot) or an unreadable one does
+// not count. It changes nothing; call it before any recovery or cleanup, which
+// removes the journal.
+func (f *DarwinFirewall) HasRecoveryJournal() bool {
+	data, err := os.ReadFile(savedPfStateFile)
+	if err != nil {
+		return false
+	}
+	var state pfLeaseState
+	if json.Unmarshal(data, &state) != nil {
+		return false
+	}
+	boot, err := pfBootID()
+	return err == nil && state.Boot == boot
+}
+
 func readPfLease() (pfLeaseState, error) {
 	var state pfLeaseState
 	data, err := os.ReadFile(savedPfStateFile)
