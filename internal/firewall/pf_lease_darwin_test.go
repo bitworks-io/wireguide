@@ -276,3 +276,24 @@ func TestCorruptPFLeaseIsQuarantinedWithoutReleasingUnknownOwner(t *testing.T) {
 		}
 	}
 }
+
+// A normal quit releases the lease and so leaves no recovery journal behind.
+func TestRecoveryJournalRemovedByCleanup(t *testing.T) {
+	stubPF(t)
+	f := &DarwinFirewall{}
+	if f.HasRecoveryJournal() {
+		t.Fatal("journal reported before anything was enabled")
+	}
+	if err := writePfLease(pfLeaseState{Token: "1234567890123456789", Boot: "boot-a", OwnerPID: 42}); err != nil {
+		t.Fatal(err)
+	}
+	if !f.HasRecoveryJournal() {
+		t.Fatal("journal not reported")
+	}
+	if err := f.Cleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if f.HasRecoveryJournal() {
+		t.Fatal("Cleanup left the journal behind")
+	}
+}

@@ -410,38 +410,20 @@ func Run(addr string, ownerUID int, ownerSID, dataDir string, restoreDesired boo
 		return h.server.Broadcast
 	}, dataDir)))
 
-	// Read the WireGuide firewall rules back BEFORE recovery touches them,
-	// so the recovery report can say whether rules were actually flushed.
-	rulesBefore := probeFirewallRules(fw)
-
-	// Crash recovery (now logs via broadcast handler). Pass the helper's
-	// own firewall instance so cleanup reuses its in-memory state
-	// instead of constructing a fresh one inside the tunnel package
-	// (which previously decoupled the cleanup from the helper's view).
-	report := tunnel.RecoverFromCrashReport(dataDir, fw)
-	if len(report.Tunnels) > 0 {
-		slog.Warn("recovered from previous crash", "tunnels", report.Tunnels, "dns_restored", report.DNSRestored)
-	}
-	manager.AdoptPendingRecovery()
-
-	// Firewall crash recovery — restores OS-level firewall state (e.g. macOS
-	// pf enabled/disabled) that the previous helper persisted to disk before
-	// dying. Must run BEFORE any tunnel rebrings rules up, otherwise the new
-	// rules would mask whatever stale state the crashed helper left behind.
-	// No-op on Linux/Windows (their firewall implementations don't persist
-	// state across crashes).
-	fwRecovered := fw.RecoverFromCrash()
-	if fwRecovered {
-		slog.Warn("recovered firewall state from previous crash")
-	}
-	// Reported once through Helper.Info; set before the handlers are
-	// registered and never changed afterwards.
-	h.recovery = startupRecovery(report, rulesBefore, probeFirewallRules(fw), fwRecovered)
-	if h.recovery != nil {
-		slog.Info("startup recovery cleaned up after the previous helper",
-			"tunnels", h.recovery.TunnelsRecovered, "dns_restored", h.recovery.DNSRestored,
-			"firewall_flushed", h.recovery.FirewallFlushed)
-	}
+	// Crash recovery (logged via the broadcast handler). Its report is read
+	// once through Helper.Info: set before the handlers are registered and
+	// never changed afterwards.
+	h.recovery = recoverAtStartup(fw, func() tunnel.RecoveryReport {
+		// Pass the helper's own firewall instance so cleanup reuses its
+		// in-memory state instead of constructing a fresh one inside the
+		// tunnel package.
+		report := tunnel.RecoverFromCrashReport(dataDir, fw)
+		if len(report.Tunnels) > 0 {
+			slog.Warn("recovered from previous crash", "tunnels", report.Tunnels, "dns_restored", report.DNSRestored)
+		}
+		manager.AdoptPendingRecovery()
+		return report
+	})
 
 	// Reconnect monitor — uses cached config
 	h.monitor = reconnect.NewMonitor(manager, h.reconnectFn, h.onReconnectState, reconnect.DefaultConfig())

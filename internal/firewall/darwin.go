@@ -785,6 +785,14 @@ func (f *DarwinFirewall) RecoverFromCrash() bool {
 	return RecoverSavedRules()
 }
 
+// HasRecoveryJournal reports whether the pf lease journal exists: a previous
+// helper enabled or modified pf and did not release it. Call it before any
+// recovery or cleanup, which removes the journal.
+func (f *DarwinFirewall) HasRecoveryJournal() bool {
+	_, err := os.Stat(savedPfStateFile)
+	return err == nil
+}
+
 // RecoverSavedRules flushes both owned anchors on every helper start, even
 // when a crash lost the recovery journal. Only a recorded same-boot token
 // authorizes releasing a PF reference; missing metadata never authorizes

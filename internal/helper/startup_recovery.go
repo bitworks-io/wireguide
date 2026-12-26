@@ -8,36 +8,44 @@ import (
 	"github.com/korjwl1/wireguide/internal/tunnel"
 )
 
-// rulesProbe is a read-back of the WireGuide firewall rules. known is false
-// when the backend cannot read its rules back (Linux, Windows) or the read
-// failed.
-type rulesProbe struct {
-	known, loaded bool
+// recoveryJournal is implemented by a firewall backend that keeps a journal of
+// what it changed (macOS pf lease). The journal is removed when the change is
+// released, so finding one at startup means it never was.
+type recoveryJournal interface {
+	HasRecoveryJournal() bool
 }
 
-// probeFirewallRules reads the loaded WireGuide rules back from the OS
-// without changing anything (macOS pf; see firewall.StateReader).
-func probeFirewallRules(fw interface{}) rulesProbe {
-	r, ok := fw.(firewall.StateReader)
-	if !ok {
-		return rulesProbe{}
+// recoverAtStartup runs tunnel crash recovery and then firewall crash
+// recovery, and returns the Helper.Info report (nil when nothing was cleaned
+// up). It must run before any tunnel brings rules up.
+func recoverAtStartup(fw firewall.FirewallManager, recoverTunnels func() tunnel.RecoveryReport) *ipc.HelperRecovery {
+	// Read first: recovery removes the journal.
+	journal := false
+	if j, ok := fw.(recoveryJournal); ok {
+		journal = j.HasRecoveryJournal()
 	}
-	rb, err := r.ReadBack()
-	if err != nil {
-		slog.Debug("startup recovery: firewall read-back failed", "error", err)
-		return rulesProbe{}
+	report := recoverTunnels()
+	// Restores OS-level firewall state the previous helper left behind.
+	fwRecovered := fw.RecoverFromCrash()
+	if fwRecovered {
+		slog.Warn("recovered firewall state from previous crash")
 	}
-	return rulesProbe{known: true, loaded: rb.RulesLoaded}
+	r := startupRecovery(report, journal, fwRecovered)
+	if r != nil {
+		slog.Info("startup recovery cleaned up after the previous helper",
+			"tunnels", r.TunnelsRecovered, "dns_restored", r.DNSRestored,
+			"firewall_flushed", r.FirewallFlushed)
+	}
+	return r
 }
 
-// startupRecovery turns the crash-recovery results into the Helper.Info
-// recovery report, nil when nothing was cleaned up. Firewall rules count as
-// flushed only when they were read back as loaded before recovery, a cleanup
-// step succeeded, and they are not read back as still loaded afterwards.
-func startupRecovery(report tunnel.RecoveryReport, before, after rulesProbe, fwRecovered bool) *ipc.HelperRecovery {
-	flushed := before.known && before.loaded &&
-		(report.FirewallCleaned || fwRecovered) &&
-		!(after.known && after.loaded)
+// startupRecovery turns the crash-recovery results into the report. The
+// cleanup functions also succeed when there was nothing to clean, so firewall
+// rules count as flushed only with evidence that something was left behind (a
+// firewall journal or a tunnel journal) and a cleanup that succeeded.
+func startupRecovery(report tunnel.RecoveryReport, journal, fwRecovered bool) *ipc.HelperRecovery {
+	evidence := journal || len(report.Tunnels) > 0
+	flushed := evidence && (report.FirewallCleaned || fwRecovered)
 	if len(report.Tunnels) == 0 && len(report.DNSRestored) == 0 && !flushed {
 		return nil
 	}

@@ -51,9 +51,9 @@ type HelperRecovery struct {
 	TunnelsRecovered []string `json:"tunnels_recovered,omitempty"`
 	// DNSRestored are the tunnels whose DNS changes were undone.
 	DNSRestored []string `json:"dns_restored,omitempty"`
-	// FirewallFlushed is true when WireGuide firewall rules were loaded at
-	// startup and recovery removed them. Only known where the helper can
-	// read its rules back (macOS pf).
+	// FirewallFlushed is true when recovery found a journal of a previous
+	// helper's changes (a tunnel journal, or the macOS pf lease journal) and
+	// the firewall cleanup succeeded.
 	FirewallFlushed bool `json:"firewall_flushed,omitempty"`
 }
 
