@@ -585,15 +585,6 @@
     "routes_none": "Table=off: no instala rutas. Añádelas tú mismo.",
     "routes_overlap": "{range} se solapa con tu red actual ({network}) y se enrutará por el túnel; la automatización no conectará este túnel automáticamente."
   },
-  "url_action": {
-    "connect_title": "¿Conectar desde un enlace?",
-    "disconnect_title": "¿Desconectar desde un enlace?",
-    "connect_message": "Un enlace o un atajo ha pedido a WireGuide que conecte \"{name}\".",
-    "disconnect_message": "Un enlace o un atajo ha pedido a WireGuide que desconecte \"{name}\".",
-    "connect": "Conectar",
-    "disconnect": "Desconectar",
-    "cancel": "Cancelar"
-  },
   "reset_dns": {
     "step": {
       "disconnect": "Túneles",

@@ -947,18 +947,6 @@ export function SplitDNSSupported() {
 }
 
 /**
- * TakeURLActions returns (and clears) the URL actions waiting for the user's
- * confirmation. The frontend shows a sheet per action and, on approval,
- * calls the ordinary Connect / DisconnectTunnel methods.
- * @returns {$CancellablePromise<$models.URLAction[]>}
- */
-export function TakeURLActions() {
-    return $Call.ByID(1243665022).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType46($result);
-    }));
-}
-
-/**
  * TunnelExists reports whether a tunnel with the given name is stored.
  * @param {string} name
  * @returns {$CancellablePromise<boolean>}
@@ -1020,7 +1008,7 @@ export function ValidateConfig(content) {
  */
 export function Verify(tunnelName, opts) {
     return $Call.ByID(2039407192, tunnelName, opts).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType48($result);
+        return $$createType46($result);
     }));
 }
 
@@ -1070,7 +1058,5 @@ const $$createType41 = $models.ResolveResult.createFrom;
 const $$createType42 = $Create.Nullable($$createType41);
 const $$createType43 = $models.DNSLeakResult.createFrom;
 const $$createType44 = $Create.Nullable($$createType43);
-const $$createType45 = $models.URLAction.createFrom;
+const $$createType45 = $models.VerifyRow.createFrom;
 const $$createType46 = $Create.Array($$createType45);
-const $$createType47 = $models.VerifyRow.createFrom;
-const $$createType48 = $Create.Array($$createType47);
