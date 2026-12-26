@@ -297,9 +297,8 @@
     "reset_dns_item_split": "移除 WireGuide 的拆分 DNS 条目",
     "reset_dns_item_recovery": "如有待处理的恢复，立即重试恢复连接 VPN 前的 DNS 设置",
     "reset_dns_item_cache": "清除 DNS 缓存",
-    "reset_dns_force": "先断开所有隧道（包括等待中的重连）",
     "reset_dns_ks_off": "关闭终止开关（否则几秒内会再次阻断所有流量）",
-    "reset_dns_refused_tunnels": "有隧道已连接或正在等待重连：{tunnels}。请选择先断开它们。",
+    "reset_dns_refused_tunnels": "以下隧道已连接或正在等待重连：{tunnels}。请先断开它们。（也可在终端运行 `wireguide ctl reset-dns --force` 断开并重置。）",
     "reset_dns_refused_ks": "请先关闭终止开关：否则重置后会立即再次阻断所有流量。",
     "reset_dns_go": "重置",
     "reset_dns_running": "正在重置…",
@@ -588,8 +587,6 @@
   },
   "reset_dns": {
     "step": {
-      "disconnect": "隧道",
-      "remaining": "隧道",
       "kill_switch": "终止开关",
       "firewall": "防火墙规则",
       "split_dns": "拆分 DNS",
@@ -597,9 +594,6 @@
       "dns_cache": "DNS 缓存"
     },
     "detail": {
-      "disconnect_ok": "已断开：{tunnels}",
-      "disconnect_failed": "无法断开：{error}",
-      "remaining_failed": "仍处于连接状态，未进行其他更改：{tunnels}",
       "kill_switch_ok": "已关闭终止开关",
       "kill_switch_failed": "终止开关设置已关闭，但移除失败：{error}",
       "firewall_ok": "已移除 WireGuide 防火墙规则",

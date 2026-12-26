@@ -297,9 +297,8 @@
     "reset_dns_item_split": "WireGuide 도메인별 DNS 항목 제거",
     "reset_dns_item_recovery": "복원이 대기 중이면 VPN 이전 DNS 설정 복원을 지금 다시 시도",
     "reset_dns_item_cache": "DNS 캐시 비우기",
-    "reset_dns_force": "먼저 모든 터널 연결 해제(대기 중인 재연결 포함)",
     "reset_dns_ks_off": "킬 스위치 끄기(끄지 않으면 몇 초 안에 다시 모든 트래픽을 차단합니다)",
-    "reset_dns_refused_tunnels": "연결되었거나 재연결 대기 중인 터널이 있습니다: {tunnels}. 먼저 연결을 해제하도록 선택하세요.",
+    "reset_dns_refused_tunnels": "연결 중이거나 재연결 대기 중인 터널이 있습니다: {tunnels}. 먼저 연결을 해제하세요. (터미널에서 `wireguide ctl reset-dns --force` 명령으로 연결 해제와 재설정을 함께 할 수 있습니다.)",
     "reset_dns_refused_ks": "먼저 킬 스위치를 끄세요. 초기화 직후 다시 모든 트래픽을 차단합니다.",
     "reset_dns_go": "초기화",
     "reset_dns_running": "초기화 중…",
@@ -588,8 +587,6 @@
   },
   "reset_dns": {
     "step": {
-      "disconnect": "터널",
-      "remaining": "터널",
       "kill_switch": "킬 스위치",
       "firewall": "방화벽 규칙",
       "split_dns": "도메인별 DNS",
@@ -597,9 +594,6 @@
       "dns_cache": "DNS 캐시"
     },
     "detail": {
-      "disconnect_ok": "연결 해제됨: {tunnels}",
-      "disconnect_failed": "연결을 해제할 수 없습니다: {error}",
-      "remaining_failed": "아직 연결되어 있어 다른 작업은 수행하지 않았습니다: {tunnels}",
       "kill_switch_ok": "킬 스위치를 껐습니다",
       "kill_switch_failed": "킬 스위치 설정은 꺼졌지만 제거에 실패했습니다: {error}",
       "firewall_ok": "WireGuide 방화벽 규칙을 제거했습니다",

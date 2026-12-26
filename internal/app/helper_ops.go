@@ -88,22 +88,17 @@ func (s *TunnelService) RepairHelper() error {
 var errResetDNSTooOld = errors.New("the helper is too old to reset DNS — update the app (or use Repair helper)")
 
 // ResetDNS runs Network.ResetDNS ("Reset DNS & firewall"). A refused request
-// comes back with Refused set and nothing changed. force disconnects every
-// connected, wanted or pending-restore tunnel first; killSwitchOff turns the
-// kill switch setting off, which is also saved here so the next launch does
-// not push it back on.
-func (s *TunnelService) ResetDNS(force, killSwitchOff bool) (*ipc.ResetDNSResponse, error) {
+// comes back with Refused set and nothing changed. The window never forces a
+// reset over tunnels that are up or wanted (that is `ctl reset-dns --force`);
+// killSwitchOff turns the kill switch setting off, which is also saved here so
+// the next launch does not push it back on.
+func (s *TunnelService) ResetDNS(killSwitchOff bool) (*ipc.ResetDNSResponse, error) {
 	var resp ipc.ResetDNSResponse
-	// A forced reset disconnects tunnels at the user's request: record it
-	// like Disconnect so the notifier does not report those tunnels as
-	// disconnected outside the app.
-	s.userActions.Begin(AnyTunnel, false)
-	defer s.userActions.End(AnyTunnel, false)
-	// A forced reset can tear tunnels down (seconds each): mark the RPC in
-	// flight so the health monitor does not take the busy helper for dead.
+	// A reset can take a while: mark the RPC in flight so the health monitor
+	// does not take the busy helper for dead.
 	s.clients.MarkInflight()
 	defer s.clients.UnmarkInflight()
-	if err := s.callLong(ipc.MethodResetDNS, ipc.ResetDNSRequest{Force: force, KillSwitchOff: killSwitchOff}, &resp); err != nil {
+	if err := s.callLong(ipc.MethodResetDNS, ipc.ResetDNSRequest{KillSwitchOff: killSwitchOff}, &resp); err != nil {
 		if isMethodNotFound(err) {
 			return nil, errResetDNSTooOld
 		}

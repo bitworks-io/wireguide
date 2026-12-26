@@ -15,7 +15,7 @@
   import { startModeKey, isRepairBusy, isRepairUnchecked } from './helper-info.js';
   import { rulesFor } from './automationRules.js';
   import { noteOwnSave } from '../stores/automationWatch.js';
-  import { stepLabel, stepDetail, refusalNeeds, resetSucceeded } from './reset-dns.js';
+  import { stepLabel, stepDetail, refusalNeedsKillSwitchOff, resetSucceeded } from './reset-dns.js';
 
   export let TunnelService;
   export let onClose = () => {};
@@ -488,27 +488,20 @@
   // ---- Reset DNS & firewall (Advanced) ----
   // Escape hatch: the helper removes WireGuide's firewall rules and split DNS,
   // retries any retained DNS recovery and flushes the DNS cache. It refuses
-  // while tunnels are up or the kill switch is on unless the user opts in.
+  // while tunnels are up, and while the kill switch is on unless the user
+  // opts to turn it off.
   let resetStage = ''; // '' | 'confirm' | 'running'
-  let resetForce = false;
   let resetKsOff = false;
-  let resetShowForce = false;
   let resetShowKsOff = false;
   let resetRefusal = null; // refused response from the helper
   let resetResult = null;
   let resetError = '';
-  async function askReset() {
+  function askReset() {
     resetError = '';
     resetResult = null;
     resetRefusal = null;
-    resetForce = false;
     resetKsOff = false;
     resetShowKsOff = !!settings.kill_switch;
-    resetShowForce = false;
-    try {
-      const list = (await TunnelService.ListTunnels()) || [];
-      resetShowForce = list.some((x) => x.is_connected);
-    } catch (_) {}
     resetStage = 'confirm';
   }
   function cancelReset() {
@@ -518,13 +511,11 @@
     resetStage = 'running';
     resetError = '';
     try {
-      const resp = await TunnelService.ResetDNS(resetForce, resetKsOff);
+      const resp = await TunnelService.ResetDNS(resetKsOff);
       if (resp?.refused) {
-        // The helper also sees wanted and pending-restore tunnels: show the
-        // option it asked for and keep the sheet open.
-        const need = refusalNeeds(resp);
-        resetShowForce = resetShowForce || need.force;
-        resetShowKsOff = resetShowKsOff || need.killSwitchOff;
+        // The helper also sees wanted and pending-restore tunnels: say why
+        // (naming them) and keep the sheet open.
+        resetShowKsOff = resetShowKsOff || refusalNeedsKillSwitchOff(resp);
         resetRefusal = resp;
         resetStage = 'confirm';
         return;
@@ -979,12 +970,6 @@
               ? $t('settings.reset_dns_refused_ks')
               : $t('settings.reset_dns_refused_tunnels', { tunnels: (resetRefusal.connected_tunnels || []).join(', ') })}
           </p>
-        {/if}
-        {#if resetShowForce}
-          <label class="reset-option">
-            <input type="checkbox" bind:checked={resetForce} disabled={resetStage === 'running'} />
-            <span>{$t('settings.reset_dns_force')}</span>
-          </label>
         {/if}
         {#if resetShowKsOff}
           <label class="reset-option">

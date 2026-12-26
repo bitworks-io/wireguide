@@ -694,16 +694,15 @@ export function RepairHelper() {
 
 /**
  * ResetDNS runs Network.ResetDNS ("Reset DNS & firewall"). A refused request
- * comes back with Refused set and nothing changed. force disconnects every
- * connected, wanted or pending-restore tunnel first; killSwitchOff turns the
- * kill switch setting off, which is also saved here so the next launch does
- * not push it back on.
- * @param {boolean} force
+ * comes back with Refused set and nothing changed. The window never forces a
+ * reset over tunnels that are up or wanted (that is `ctl reset-dns --force`);
+ * killSwitchOff turns the kill switch setting off, which is also saved here so
+ * the next launch does not push it back on.
  * @param {boolean} killSwitchOff
  * @returns {$CancellablePromise<ipc$0.ResetDNSResponse | null>}
  */
-export function ResetDNS(force, killSwitchOff) {
-    return $Call.ByID(1047447379, force, killSwitchOff).then(/** @type {($result: any) => any} */(($result) => {
+export function ResetDNS(killSwitchOff) {
+    return $Call.ByID(1047447379, killSwitchOff).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType40($result);
     }));
 }

@@ -297,9 +297,8 @@
     "reset_dns_item_split": "Eliminar las entradas de DNS dividido de WireGuide",
     "reset_dns_item_recovery": "Reintentar ahora la restauración de la configuración DNS anterior a la VPN, si hay una pendiente",
     "reset_dns_item_cache": "Vaciar la caché DNS",
-    "reset_dns_force": "Desconectar antes todos los túneles (incluidas las reconexiones pendientes)",
     "reset_dns_ks_off": "Desactivar el kill switch (si no, vuelve a bloquear todo el tráfico en pocos segundos)",
-    "reset_dns_refused_tunnels": "Hay túneles conectados o esperando para reconectarse: {tunnels}. Elige desconectarlos antes.",
+    "reset_dns_refused_tunnels": "Hay túneles conectados o esperando reconectar: {tunnels}. Desconéctalos primero. (Desde un terminal, `wireguide ctl reset-dns --force` los desconecta y restablece.)",
     "reset_dns_refused_ks": "Desactiva antes el kill switch: volvería a bloquear todo el tráfico justo después del restablecimiento.",
     "reset_dns_go": "Restablecer",
     "reset_dns_running": "Restableciendo…",
@@ -588,8 +587,6 @@
   },
   "reset_dns": {
     "step": {
-      "disconnect": "Túneles",
-      "remaining": "Túneles",
       "kill_switch": "Kill switch",
       "firewall": "Reglas de cortafuegos",
       "split_dns": "DNS dividido",
@@ -597,9 +594,6 @@
       "dns_cache": "Caché DNS"
     },
     "detail": {
-      "disconnect_ok": "Desconectados: {tunnels}",
-      "disconnect_failed": "No se han podido desconectar: {error}",
-      "remaining_failed": "Siguen conectados, no se ha cambiado nada más: {tunnels}",
       "kill_switch_ok": "Kill switch desactivado",
       "kill_switch_failed": "El ajuste del kill switch está desactivado, pero no se ha podido quitar: {error}",
       "firewall_ok": "Reglas de cortafuegos de WireGuide eliminadas",
