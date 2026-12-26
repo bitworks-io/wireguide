@@ -28,6 +28,7 @@ type fakeHelperOpts struct {
 	version        string // IPC version; "" is this build's
 	wanted, active []string
 	activeErr      error
+	noIfIdle       bool // current version, but no ShutdownIfIdle handler
 	// ifIdle answers Helper.ShutdownIfIdle; nil accepts.
 	ifIdle func() (interface{}, error)
 }
@@ -70,7 +71,7 @@ func startFakeHelperWith(t *testing.T, o fakeHelperOpts) *fakeHelper {
 		f.force.Add(1)
 		return ipc.Empty{}, nil
 	})
-	if ipc.MinorOf(o.version) >= shutdownIfIdleMinor {
+	if !o.noIfIdle && ipc.MinorOf(o.version) >= shutdownIfIdleMinor {
 		server.Handle(ipc.MethodShutdownIfIdle, func(json.RawMessage) (interface{}, error) {
 			f.ifIdle.Add(1)
 			if o.ifIdle != nil {
@@ -220,6 +221,18 @@ func TestRepairOlderHelperUsesShutdown(t *testing.T) {
 	}
 	if spawned != 1 || f.shutdown.Load() != 1 || f.ifIdle.Load() != 0 {
 		t.Fatalf("spawned=%d shutdown=%d ifIdle=%d", spawned, f.shutdown.Load(), f.ifIdle.Load())
+	}
+}
+
+// Method-not-found is the one ShutdownIfIdle error that falls back to Shutdown.
+func TestRepairMethodNotFoundFallsBack(t *testing.T) {
+	f := startFakeHelperWith(t, fakeHelperOpts{noIfIdle: true})
+	_, spawned, err := runRepair(t, f)
+	if errors.Is(err, ErrHelperRepairBusy) || errors.Is(err, ErrHelperRepairUnchecked) {
+		t.Fatalf("err = %v", err)
+	}
+	if spawned != 1 || f.shutdown.Load() != 1 || f.force.Load() != 0 {
+		t.Fatalf("spawned=%d shutdown=%d force=%d", spawned, f.shutdown.Load(), f.force.Load())
 	}
 }
 
