@@ -284,6 +284,7 @@
     "helper_repair_title": "修复辅助程序?",
     "helper_repair_confirm": "这将重新安装辅助程序并要求输入管理员密码。在弹出密码提示之前,WireGuide 会先说明原因。你的隧道和设置会保留。",
     "helper_repair_busy": "请先断开所有隧道并取消待处理的重连:修复辅助程序会使它们中断。",
+    "helper_repair_unchecked": "无法检查是否有活动隧道。请重试，或退出并重新打开 WireGuide。",
     "helper_repair_go": "修复",
     "helper_repairing": "正在修复…",
     "helper_repair_done": "辅助程序已修复。",

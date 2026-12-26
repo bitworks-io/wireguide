@@ -58,7 +58,9 @@ import (
 // it.
 // Minor 17 adds the read-only Diag.HelperLog (the helper's own log files,
 // which are root-only, for the diagnostics bundle). An older helper answers
-// method-not-found and the bundle reads the file directly if it can.
+// method-not-found and the bundle reads the file directly if it can. It also
+// adds Helper.ShutdownIfIdle, which Repair uses so it cannot drop a tunnel
+// that came up after its check.
 const (
 	ProtocolMajor = 1
 	ProtocolMinor = 17
@@ -156,6 +158,11 @@ const (
 const (
 	MethodPing     = "Helper.Ping"
 	MethodShutdown = "Helper.Shutdown"
+	// MethodShutdownIfIdle shuts the helper down only when no tunnel is
+	// connected, wanted or pending restore, and afterwards refuses to bring
+	// one up. It is a separate method, not a parameter of Helper.Shutdown,
+	// because an older helper would ignore the parameter and shut down.
+	MethodShutdownIfIdle = "Helper.ShutdownIfIdle"
 	// MethodForceShutdown is the escalation when MethodShutdown is ignored
 	// or replied to with an error. The helper handler immediately
 	// terminates the process (os.Exit) without running the graceful

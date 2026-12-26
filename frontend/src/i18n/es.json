@@ -284,6 +284,7 @@
     "helper_repair_title": "¿Reparar el servicio VPN?",
     "helper_repair_confirm": "Esto reinstala el servicio VPN y pide la contraseña de administrador. WireGuide explica el motivo antes de que aparezca la solicitud. Se conservan tus túneles y ajustes.",
     "helper_repair_busy": "Desconecta antes todos los túneles y cancela las reconexiones pendientes: reparar el servicio VPN los interrumpiría.",
+    "helper_repair_unchecked": "No se pudo comprobar si hay túneles activos; inténtalo de nuevo, o sal de WireGuide y vuelve a abrirlo.",
     "helper_repair_go": "Reparar",
     "helper_repairing": "Reparando…",
     "helper_repair_done": "Servicio VPN reparado.",

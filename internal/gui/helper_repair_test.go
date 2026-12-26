@@ -19,11 +19,32 @@ import (
 type fakeHelper struct {
 	addr     string
 	shutdown atomic.Int32
+	force    atomic.Int32
+	ifIdle   atomic.Int32
+}
+
+// fakeHelperOpts shapes a fake helper; the zero value is a current, idle one.
+type fakeHelperOpts struct {
+	version        string // IPC version; "" is this build's
+	wanted, active []string
+	activeErr      error
+	// ifIdle answers Helper.ShutdownIfIdle; nil accepts.
+	ifIdle func() (interface{}, error)
 }
 
 // startFakeHelper serves Ping/ActiveTunnels/Shutdown on a short socket path.
 func startFakeHelper(t *testing.T, wanted, active []string) *fakeHelper {
 	t.Helper()
+	return startFakeHelperWith(t, fakeHelperOpts{wanted: wanted, active: active})
+}
+
+// startFakeHelperWith also serves ForceShutdown and, unless the version
+// predates it, ShutdownIfIdle.
+func startFakeHelperWith(t *testing.T, o fakeHelperOpts) *fakeHelper {
+	t.Helper()
+	if o.version == "" {
+		o.version = ipc.ProtocolVersion
+	}
 	dir, err := os.MkdirTemp("/tmp", "wg-repair-")
 	if err != nil {
 		t.Fatal(err)
@@ -36,15 +57,28 @@ func startFakeHelper(t *testing.T, wanted, active []string) *fakeHelper {
 	}
 	server := ipc.NewServer(l)
 	server.Handle(ipc.MethodPing, func(json.RawMessage) (interface{}, error) {
-		return ipc.PingResponse{Version: ipc.ProtocolVersion, PID: 1, WantedTunnels: wanted}, nil
+		return ipc.PingResponse{Version: o.version, PID: 0, WantedTunnels: o.wanted}, nil
 	})
 	server.Handle(ipc.MethodActiveTunnels, func(json.RawMessage) (interface{}, error) {
-		return ipc.ActiveTunnelsResponse{Names: active}, nil
+		return ipc.ActiveTunnelsResponse{Names: o.active}, o.activeErr
 	})
 	server.Handle(ipc.MethodShutdown, func(json.RawMessage) (interface{}, error) {
 		f.shutdown.Add(1)
 		return ipc.Empty{}, nil
 	})
+	server.Handle(ipc.MethodForceShutdown, func(json.RawMessage) (interface{}, error) {
+		f.force.Add(1)
+		return ipc.Empty{}, nil
+	})
+	if ipc.MinorOf(o.version) >= shutdownIfIdleMinor {
+		server.Handle(ipc.MethodShutdownIfIdle, func(json.RawMessage) (interface{}, error) {
+			f.ifIdle.Add(1)
+			if o.ifIdle != nil {
+				return o.ifIdle()
+			}
+			return ipc.ShutdownIfIdleResponse{}, nil
+		})
+	}
 	go server.Serve()
 	t.Cleanup(server.Shutdown)
 	return f
@@ -101,8 +135,8 @@ func TestRepairProceedsWhenIdleOrUnreachable(t *testing.T) {
 	if err == nil || errors.Is(err, ErrHelperRepairBusy) {
 		t.Fatalf("err = %v, want the spawn failure", err)
 	}
-	if f.shutdown.Load() != 1 || !gotForce.Load() {
-		t.Fatalf("shutdown=%d forceReinstall=%v", f.shutdown.Load(), gotForce.Load())
+	if f.ifIdle.Load() != 1 || f.shutdown.Load() != 0 || !gotForce.Load() {
+		t.Fatalf("ifIdle=%d shutdown=%d forceReinstall=%v", f.ifIdle.Load(), f.shutdown.Load(), gotForce.Load())
 	}
 
 	var spawned atomic.Int32
@@ -113,6 +147,79 @@ func TestRepairProceedsWhenIdleOrUnreachable(t *testing.T) {
 		elevate.Args{SocketPath: filepath.Join(dir, "none.sock")}, spawn)
 	if spawned.Load() != 1 {
 		t.Fatalf("spawn calls = %d, want 1 for an unreachable helper", spawned.Load())
+	}
+}
+
+// runRepair repairs against f and reports the error and the spawn count.
+func runRepair(t *testing.T, f *fakeHelper) (*ipc.ClientHolder, int, error) {
+	t.Helper()
+	spawned := 0
+	spawn := func(context.Context, elevate.Args) error { spawned++; return errors.New("stop here") }
+	holder := holderFor(t, f.addr)
+	err := repairHelperWith(context.Background(), holder, nil,
+		elevate.Args{SocketPath: f.addr, ForceReinstall: true}, spawn)
+	return holder, spawned, err
+}
+
+// Every refusal leaves the helper running, asks for no password and keeps the
+// app's own connection open.
+func TestRepairRefusesWithoutEscalating(t *testing.T) {
+	cases := map[string]struct {
+		opts   fakeHelperOpts
+		want   error
+		ifIdle int32
+	}{
+		"tunnel query fails": {
+			opts: fakeHelperOpts{activeErr: errors.New("boom")},
+			want: ErrHelperRepairUnchecked,
+		},
+		"tunnel query fails with a wanted tunnel": {
+			opts: fakeHelperOpts{wanted: []string{"home-vpn"}, activeErr: errors.New("boom")},
+			want: ErrHelperRepairUnchecked,
+		},
+		"tunnel query fails on an older helper": {
+			opts: fakeHelperOpts{version: "1.16", activeErr: errors.New("boom")},
+			want: ErrHelperRepairUnchecked,
+		},
+		"connect came up after the check": {
+			opts: fakeHelperOpts{ifIdle: func() (interface{}, error) {
+				return ipc.ShutdownIfIdleResponse{Refused: true, Tunnels: []string{"office-vpn"}}, nil
+			}},
+			want:   ErrHelperRepairBusy,
+			ifIdle: 1,
+		},
+		"idle shutdown errors": {
+			opts:   fakeHelperOpts{ifIdle: func() (interface{}, error) { return nil, errors.New("boom") }},
+			want:   ErrHelperRepairUnchecked,
+			ifIdle: 1,
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := startFakeHelperWith(t, c.opts)
+			holder, spawned, err := runRepair(t, f)
+			if !errors.Is(err, c.want) {
+				t.Fatalf("err = %v, want %v", err, c.want)
+			}
+			if spawned != 0 || f.shutdown.Load() != 0 || f.force.Load() != 0 || f.ifIdle.Load() != c.ifIdle {
+				t.Fatalf("spawned=%d shutdown=%d force=%d ifIdle=%d", spawned, f.shutdown.Load(), f.force.Load(), f.ifIdle.Load())
+			}
+			if holder.Get().IsClosed() {
+				t.Fatal("the app's connection was closed by a refusal")
+			}
+		})
+	}
+}
+
+// An older helper has no ShutdownIfIdle and is stopped the previous way.
+func TestRepairOlderHelperUsesShutdown(t *testing.T) {
+	f := startFakeHelperWith(t, fakeHelperOpts{version: "1.16"})
+	_, spawned, err := runRepair(t, f)
+	if errors.Is(err, ErrHelperRepairBusy) || errors.Is(err, ErrHelperRepairUnchecked) {
+		t.Fatalf("err = %v", err)
+	}
+	if spawned != 1 || f.shutdown.Load() != 1 || f.ifIdle.Load() != 0 {
+		t.Fatalf("spawned=%d shutdown=%d ifIdle=%d", spawned, f.shutdown.Load(), f.ifIdle.Load())
 	}
 }
 

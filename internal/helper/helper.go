@@ -87,6 +87,10 @@ type Helper struct {
 	// concurrent GUI connections could race on activeCfg, with the loser's
 	// rollback overwriting the winner's config.
 	connectMu sync.Mutex
+	// shuttingDown is set, and never cleared, when Helper.ShutdownIfIdle
+	// accepts: every path that brings a tunnel up refuses from then on.
+	// Guarded by connectMu.
+	shuttingDown bool
 	// Failed teardown exceptions, guarded by connectMu and retried by the
 	// firewall safety net. They do not survive startup's anchor cleanup.
 	permitRemovalRetries map[string]permitRemovalRetry

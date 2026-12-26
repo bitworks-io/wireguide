@@ -391,6 +391,14 @@ type DiagSnapshotResponse struct {
 	Rulesets []DiagRuleset `json:"rulesets,omitempty"`
 }
 
+// ShutdownIfIdleResponse is the result of Helper.ShutdownIfIdle. Refused
+// means nothing was done; Tunnels names what is in use, and is empty when the
+// helper was too busy with a tunnel operation to check.
+type ShutdownIfIdleResponse struct {
+	Refused bool     `json:"refused,omitempty"`
+	Tunnels []string `json:"tunnels,omitempty"`
+}
+
 // The file names HelperLogRequest accepts.
 const (
 	HelperLogFileLog    = "log"

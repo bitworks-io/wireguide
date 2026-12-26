@@ -521,12 +521,28 @@ var helperRepairing atomic.Bool
 // explanation.
 var ErrHelperRepairBusy = errors.New("helper_repair_busy")
 
+// ErrHelperRepairUnchecked is returned (wrapped) when a repair is refused
+// because whether tunnels are in use could not be established. Its
+// "helper_repair_unchecked" prefix is a stable token like the one above.
+var ErrHelperRepairUnchecked = errors.New("helper_repair_unchecked")
+
+const (
+	// shutdownIfIdleMinor is the IPC minor that added Helper.ShutdownIfIdle.
+	shutdownIfIdleMinor = 17
+	// shutdownIfIdleBudget must be well above the helper's own wait for its
+	// connect lock (2 s): giving up first would report a refusal while the
+	// helper goes on to shut down.
+	shutdownIfIdleBudget = 10 * time.Second
+)
+
 // repairProbe finds the running helper, if any, and reports every tunnel that
 // a reinstall would drop: connected ones and the ones the helper still wants
 // (pending restore or backoff). The second return is the client that answered
 // and whether the caller owns (must close) it. reachable is false when no
-// helper answers, which is exactly the case repair exists for.
-func repairProbe(ctx context.Context, clients *ipc.ClientHolder, addr string) (c *ipc.Client, owned bool, resp ipc.PingResponse, busy []string, reachable bool) {
+// helper answers, which is exactly the case repair exists for. queryErr is set
+// when a reachable helper did not say what is connected: busy is then
+// incomplete and the caller must not treat the helper as idle.
+func repairProbe(ctx context.Context, clients *ipc.ClientHolder, addr string) (c *ipc.Client, owned bool, resp ipc.PingResponse, busy []string, reachable bool, queryErr error) {
 	ping := func(c *ipc.Client, budget time.Duration) bool {
 		pctx, cancel := context.WithTimeout(ctx, budget)
 		defer cancel()
@@ -541,15 +557,15 @@ func repairProbe(ctx context.Context, clients *ipc.ClientHolder, addr string) (c
 		fresh, err := ipc.NewClientContext(dctx, addr)
 		cancel()
 		if err != nil {
-			return nil, false, resp, nil, false
+			return nil, false, resp, nil, false, nil
 		}
 		if !ping(fresh, activatedContactBudget) {
 			fresh.Close()
-			return nil, false, resp, nil, false
+			return nil, false, resp, nil, false, nil
 		}
 		c, owned = fresh, true
 	} else {
-		return nil, false, resp, nil, false
+		return nil, false, resp, nil, false, nil
 	}
 
 	seen := map[string]bool{}
@@ -560,17 +576,51 @@ func repairProbe(ctx context.Context, clients *ipc.ClientHolder, addr string) (c
 	}
 	var active ipc.ActiveTunnelsResponse
 	actx, cancel := context.WithTimeout(ctx, plainContactBudget)
-	if err := c.CallWithContext(actx, ipc.MethodActiveTunnels, nil, &active); err == nil {
-		for _, n := range active.Names {
-			seen[n] = true
-		}
-	}
+	queryErr = c.CallWithContext(actx, ipc.MethodActiveTunnels, nil, &active)
 	cancel()
+	for _, n := range active.Names {
+		seen[n] = true
+	}
 	for n := range seen {
 		busy = append(busy, n)
 	}
 	sort.Strings(busy)
-	return c, owned, resp, busy, true
+	return c, owned, resp, busy, true, queryErr
+}
+
+func repairBusyError(names []string) error {
+	return fmt.Errorf("%w: disconnect all tunnels and cancel pending reconnects before repairing the helper (in use: %v)",
+		ErrHelperRepairBusy, names)
+}
+
+// stopHelperForRepair stops the helper the probe found idle. A helper that
+// has Helper.ShutdownIfIdle decides for itself, which closes the race with a
+// connect that started after the probe; if it refuses, or its answer cannot
+// be read, nothing escalates to Shutdown, ForceShutdown or a kill. Only an
+// older helper is stopped the previous way. c is closed when this returns
+// nil, and left open otherwise.
+func stopHelperForRepair(ctx context.Context, c *ipc.Client, resp ipc.PingResponse, addr string) error {
+	if ipc.MinorOf(resp.Version) >= shutdownIfIdleMinor {
+		rctx, cancel := context.WithTimeout(ctx, shutdownIfIdleBudget)
+		defer cancel()
+		var r ipc.ShutdownIfIdleResponse
+		err := c.CallWithContext(rctx, ipc.MethodShutdownIfIdle, nil, &r)
+		var coded *ipc.Error
+		switch {
+		case err == nil && r.Refused:
+			return repairBusyError(r.Tunnels)
+		case err == nil:
+			c.Close()
+			time.Sleep(300 * time.Millisecond) // as shutdownStaleHelper
+			return nil
+		case !errors.As(err, &coded) || coded.Code != ipc.ErrCodeMethodNotFound:
+			return fmt.Errorf("%w: the helper did not confirm it is idle: %v", ErrHelperRepairUnchecked, err)
+		}
+	}
+	// shutdownStaleHelper closes the client it is given. The holder
+	// replaces its client after the reinstall.
+	shutdownStaleHelper(c, resp.PID, addr)
+	return nil
 }
 
 // repairHelper is the user-requested "Repair helper" action. Like
@@ -598,9 +648,10 @@ func repairHelper(ctx context.Context, clients *ipc.ClientHolder, bridge *eventB
 // prompts; the explanation dialog and the single administrator prompt come
 // from that path. It refuses, before touching anything, while a tunnel is
 // connected, wanted or pending restore: replacing the helper would drop it.
+// It also refuses when it cannot find that out.
 // It never deletes the data dir (desired-state and journal files), so what the
-// new helper restores is unchanged. A running old helper is shut down through
-// its own graceful Shutdown first so the installer's bootout never kills it.
+// new helper restores is unchanged. A running old helper is shut down first
+// (see stopHelperForRepair) so the installer's bootout never kills it.
 // spawn is a parameter so tests never open an administrator prompt.
 func repairHelperWith(ctx context.Context, clients *ipc.ClientHolder, bridge *eventBridge, args elevate.Args, spawn func(context.Context, elevate.Args) error) error {
 	if !helperRepairing.CompareAndSwap(false, true) {
@@ -608,19 +659,25 @@ func repairHelperWith(ctx context.Context, clients *ipc.ClientHolder, bridge *ev
 	}
 	defer helperRepairing.Store(false)
 
-	old, owned, resp, busy, reachable := repairProbe(ctx, clients, args.SocketPath)
+	old, owned, resp, busy, reachable, queryErr := repairProbe(ctx, clients, args.SocketPath)
 	if reachable {
-		if len(busy) > 0 {
+		refuse := func(err error) error {
+			// The holder's own client stays: the app still needs it.
 			if owned {
 				old.Close()
 			}
-			return fmt.Errorf("%w: disconnect all tunnels and cancel pending reconnects before repairing the helper (in use: %v)",
-				ErrHelperRepairBusy, busy)
+			return err
+		}
+		if queryErr != nil {
+			return refuse(fmt.Errorf("%w: could not check for active tunnels: %v", ErrHelperRepairUnchecked, queryErr))
+		}
+		if len(busy) > 0 {
+			return refuse(repairBusyError(busy))
 		}
 		slog.Warn("repair: stopping the running helper before reinstall", "pid", resp.PID)
-		// shutdownStaleHelper closes the client it is given. The holder
-		// replaces its client below.
-		shutdownStaleHelper(old, resp.PID, args.SocketPath)
+		if err := stopHelperForRepair(ctx, old, resp, args.SocketPath); err != nil {
+			return refuse(err)
+		}
 	}
 	newClient, err := spawnAndConnectHelper(ctx, args, spawn, 30*time.Second)
 	if err != nil {

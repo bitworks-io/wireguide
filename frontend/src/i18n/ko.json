@@ -284,6 +284,7 @@
     "helper_repair_title": "헬퍼를 복구할까요?",
     "helper_repair_confirm": "헬퍼를 다시 설치하며 관리자 암호를 요청합니다. 요청 화면이 나타나기 전에 WireGuide가 이유를 설명합니다. 터널과 설정은 유지됩니다.",
     "helper_repair_busy": "먼저 모든 터널을 연결 해제하고 대기 중인 재연결을 취소하세요. 헬퍼를 복구하면 터널이 끊어집니다.",
+    "helper_repair_unchecked": "활성 터널을 확인할 수 없습니다. 다시 시도하거나 WireGuide를 종료한 후 다시 여세요.",
     "helper_repair_go": "복구",
     "helper_repairing": "복구 중…",
     "helper_repair_done": "헬퍼를 복구했습니다.",

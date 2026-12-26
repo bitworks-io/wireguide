@@ -22,6 +22,7 @@ func (h *Helper) registerHandlers() {
 	h.server.Handle(ipc.MethodPing, h.handlePing)
 	h.server.Handle(ipc.MethodHelperInfo, h.handleHelperInfo)
 	h.server.Handle(ipc.MethodShutdown, h.handleShutdown)
+	h.server.Handle(ipc.MethodShutdownIfIdle, h.handleShutdownIfIdle)
 	h.server.Handle(ipc.MethodForceShutdown, h.handleForceShutdown)
 	h.server.Handle(ipc.MethodRequestQuit, h.handleRequestQuit)
 	h.server.Handle(ipc.MethodSetLogLevel, h.handleSetLogLevel)

@@ -284,6 +284,7 @@
     "helper_repair_title": "Repair helper?",
     "helper_repair_confirm": "This reinstalls the helper and asks for your administrator password. WireGuide explains why before the prompt appears. Your tunnels and settings are kept.",
     "helper_repair_busy": "Disconnect all tunnels and cancel pending reconnects first: repairing the helper would drop them.",
+    "helper_repair_unchecked": "Could not check for active tunnels; try again, or quit and reopen WireGuide.",
     "helper_repair_go": "Repair",
     "helper_repairing": "Repairing…",
     "helper_repair_done": "Helper repaired.",

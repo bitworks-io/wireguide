@@ -55,6 +55,9 @@ func (h *Helper) reconnectFn(ctx context.Context, name string) error {
 		}
 		h.connectMu.Lock()
 		defer h.connectMu.Unlock()
+		if h.shuttingDown {
+			return reconnect.ErrNothingToReconnect
+		}
 		if !h.stillCached(name) {
 			return nil // disconnected while this retry waited (issue #44)
 		}
@@ -92,7 +95,7 @@ func (h *Helper) reconnectFn(ctx context.Context, name string) error {
 			// activeCfgs (and may have cancelled ctx); bringing it back from
 			// the stale copy would undo the user's "off" (issue #44).
 			latch, latched := h.manualLatchFor(cfg.Name)
-			if ctx.Err() != nil || !h.stillCached(cfg.Name) || (latched && latch.disconnected) {
+			if h.shuttingDown || ctx.Err() != nil || !h.stillCached(cfg.Name) || (latched && latch.disconnected) {
 				return nil
 			}
 			if h.automaticLANConflict(cfg) {

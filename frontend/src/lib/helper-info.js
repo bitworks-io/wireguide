@@ -14,6 +14,11 @@ export function isRepairBusy(message) {
   return String(message || '').includes('helper_repair_busy');
 }
 
+// Refused because the helper could not say whether tunnels are in use.
+export function isRepairUnchecked(message) {
+  return String(message || '').includes('helper_repair_unchecked');
+}
+
 // Whether a critical_error entry offers the repair action.
 export function offersRepair(entry) {
   return entry?.action === 'repair_helper';

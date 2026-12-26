@@ -284,6 +284,7 @@
     "helper_repair_title": "ヘルパーを修復しますか?",
     "helper_repair_confirm": "ヘルパーを再インストールし、管理者パスワードを求めます。入力画面が表示される前に、WireGuide がその理由を説明します。トンネルと設定は保持されます。",
     "helper_repair_busy": "先にすべてのトンネルを切断し、保留中の再接続を取り消してください。ヘルパーを修復するとトンネルが切断されます。",
+    "helper_repair_unchecked": "接続中のトンネルを確認できませんでした。もう一度試すか、WireGuide を終了して開き直してください。",
     "helper_repair_go": "修復",
     "helper_repairing": "修復中…",
     "helper_repair_done": "ヘルパーを修復しました。",

@@ -12,7 +12,7 @@
   import { errText } from './errors.js';
   import { firewallDnsLine } from './dns-protection.js';
   import { createEventScope } from './event-scope.js';
-  import { startModeKey, isRepairBusy } from './helper-info.js';
+  import { startModeKey, isRepairBusy, isRepairUnchecked } from './helper-info.js';
   import { rulesFor } from './automationRules.js';
   import { noteOwnSave } from '../stores/automationWatch.js';
   import { stepLabel, stepDetail, refusalNeeds, resetSucceeded } from './reset-dns.js';
@@ -480,7 +480,7 @@
       await refreshHelperInfo();
     } catch (e) {
       const msg = errText(e);
-      repairError = isRepairBusy(msg) ? $t('settings.helper_repair_busy') : msg;
+      repairError = isRepairBusy(msg) ? $t('settings.helper_repair_busy') : isRepairUnchecked(msg) ? $t('settings.helper_repair_unchecked') : msg;
     }
     repairStage = '';
   }
