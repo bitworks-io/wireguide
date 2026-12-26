@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -306,11 +307,11 @@ func (b *builder) addHelperLog() {
 		}
 	}
 	if p != "" {
-		tail, size, err := tailFile(p, LogTailBytes)
+		data, size, err := b.helperLogTail(ipc.HelperLogFileLog, p, LogTailBytes, "helper log")
 		if err != nil {
 			b.note("helper log: %v", err)
 		} else {
-			b.add("logs/helper.log", tail)
+			b.add("logs/helper.log", data)
 			if size > LogTailBytes {
 				b.note("helper log truncated to the last %d MB (file is %d bytes)", LogTailBytes>>20, size)
 			}
@@ -321,18 +322,92 @@ func (b *builder) addHelperLog() {
 		}
 	}
 	if st := b.src.HelperStderrPath; st != "" {
-		if _, err := os.Stat(st); err == nil {
-			list(st)
-			if tail, _, err := tailFile(st, stderrTailBytes); err == nil {
-				b.add("logs/helper.stderr.log", tail)
-			} else {
-				b.note("helper stderr log: %v", err)
-			}
+		list(st)
+		data, _, err := b.helperLogTail(ipc.HelperLogFileStderr, st, stderrTailBytes, "helper stderr log")
+		switch {
+		case err == nil:
+			b.add("logs/helper.stderr.log", data)
+		case !errors.Is(err, os.ErrNotExist): // no panic log is the normal case
+			b.note("helper stderr log: %v", err)
 		}
 	}
 	if sb.Len() > 0 {
 		b.add("logs/helper-log-files.txt", []byte(sb.String()))
 	}
+}
+
+// helperLogTail returns the last max bytes of one helper log and the file's
+// size. The log is root-only, so it comes from the helper when there is one;
+// without a helper, or one that cannot serve it, the file is read directly.
+// label names the log in manifest notes.
+func (b *builder) helperLogTail(file, path string, max int64, label string) ([]byte, int64, error) {
+	var rpcErr error
+	if b.src.Helper != nil {
+		data, size, changed, err := fetchHelperLog(b.src.Helper, file, max)
+		if err == nil {
+			if changed {
+				b.note("%s: the file was rotated or shrank while being read; only the part read before that is included", label)
+			}
+			return data, size, nil
+		}
+		rpcErr = err
+		var coded *ipc.Error
+		if errors.As(err, &coded) && coded.Code == ipc.ErrCodeMethodNotFound {
+			rpcErr = errors.New("a helper older than IPC 1.17 has no Diag.HelperLog")
+		}
+	}
+	data, size, err := tailFile(path, max)
+	if err != nil && rpcErr != nil {
+		err = fmt.Errorf("%w (from the helper: %v)", err, rpcErr)
+	}
+	return data, size, err
+}
+
+// fetchHelperLog reads the last max bytes of a helper log over
+// Diag.HelperLog, up to the size the first call reports. changed reports that
+// the file shrank in between, which ends the read at the last whole line.
+func fetchHelperLog(c Caller, file string, max int64) (data []byte, size int64, changed bool, err error) {
+	get := func(offset int64) (r ipc.HelperLogResponse, err error) {
+		err = c.Call(ipc.MethodDiagHelperLog, ipc.HelperLogRequest{File: file, Offset: offset}, &r)
+		return r, err
+	}
+	// An offset past any end returns just the size.
+	first, err := get(math.MaxInt64)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	size = first.Size
+	start := size - max
+	if start < 0 {
+		start = 0
+	}
+	for off := start; off < size; {
+		r, err := get(off)
+		if err != nil {
+			return nil, size, false, err
+		}
+		// Every pass either advances off or stops, so this terminates.
+		if r.Size < size || len(r.Data) == 0 {
+			changed = true
+			break
+		}
+		chunk := r.Data
+		if int64(len(chunk)) > size-off {
+			chunk = chunk[:size-off]
+		}
+		data = append(data, chunk...)
+		off += int64(len(chunk))
+	}
+	// Never keep a partial line at a cut: half a key would not be scrubbed.
+	if changed {
+		data = data[:bytes.LastIndexByte(data, '\n')+1]
+	}
+	if start > 0 {
+		if i := bytes.IndexByte(data, '\n'); i >= 0 {
+			data = data[i+1:]
+		}
+	}
+	return data, size, changed, nil
 }
 
 func (b *builder) addGUILogs() {

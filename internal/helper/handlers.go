@@ -42,6 +42,7 @@ func (h *Helper) registerHandlers() {
 	h.server.Handle(ipc.MethodReportSSID, h.handleReportSSID)
 	h.server.Handle(ipc.MethodAutomationPreview, h.handleAutomationPreview)
 	h.server.Handle(ipc.MethodDiagSnapshot, h.handleDiagSnapshot)
+	h.server.Handle(ipc.MethodDiagHelperLog, h.handleDiagHelperLog)
 	h.server.Handle(ipc.MethodResetDNS, h.handleResetDNS)
 }
 

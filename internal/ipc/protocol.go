@@ -56,9 +56,12 @@ import (
 // Minor 16 adds Helper.Info's optional recovery object (what startup crash
 // recovery cleaned up: tunnels, DNS, firewall rules); an older helper omits
 // it.
+// Minor 17 adds the read-only Diag.HelperLog (the helper's own log files,
+// which are root-only, for the diagnostics bundle). An older helper answers
+// method-not-found and the bundle reads the file directly if it can.
 const (
 	ProtocolMajor = 1
-	ProtocolMinor = 16
+	ProtocolMinor = 17
 )
 
 // ProtocolVersion is the canonical "major.minor" string used in
@@ -189,6 +192,9 @@ const (
 	// (the WireGuide pf anchors / nft tables) for the diagnostics bundle. It
 	// takes no parameters, so no client input reaches an exec.
 	MethodDiagSnapshot = "Diag.Snapshot"
+	// MethodDiagHelperLog returns a chunk of one of the helper's own log
+	// files, selected by name (never by path), for the diagnostics bundle.
+	MethodDiagHelperLog = "Diag.HelperLog"
 	// MethodRequestQuit asks the helper to bring the WHOLE app down —
 	// this is `wireguide ctl stop`. It is deliberately NOT the same as
 	// MethodShutdown: shutting the helper down while the GUI is still

@@ -1,6 +1,8 @@
 package ipc
 
 import (
+	"time"
+
 	"github.com/korjwl1/wireguide/internal/automation"
 	"github.com/korjwl1/wireguide/internal/domain"
 )
@@ -387,6 +389,32 @@ type DiagSnapshotResponse struct {
 	// Rulesets holds the WireGuide firewall objects the helper could list:
 	// pf anchors on macOS, nft tables on Linux, none on Windows.
 	Rulesets []DiagRuleset `json:"rulesets,omitempty"`
+}
+
+// The file names HelperLogRequest accepts.
+const (
+	HelperLogFileLog    = "log"
+	HelperLogFileStderr = "stderr"
+)
+
+// HelperLogChunkBytes is the most raw log bytes one Diag.HelperLog response
+// carries. Base64 in JSON grows it by a third, which stays within the frame
+// limit (maxFrameSize).
+const HelperLogChunkBytes = 512 << 10
+
+// HelperLogRequest asks for one of the helper's log files from Offset on.
+type HelperLogRequest struct {
+	File   string `json:"file"`
+	Offset int64  `json:"offset"`
+}
+
+// HelperLogResponse is the result of Diag.HelperLog. Data is empty when
+// Offset is at or past the end; Size and ModTime describe the file as it was
+// for this call.
+type HelperLogResponse struct {
+	Data    []byte    `json:"data,omitempty"`
+	Size    int64     `json:"size"`
+	ModTime time.Time `json:"mod_time"`
 }
 
 // DiagRuleset is one firewall object's loaded rules (or why it could not be read).
